@@ -1338,4 +1338,51 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 01'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 02'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+
+/* Hardware redesign: preserve existing control geometry and bindings. */
+.machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
+.machine .brand {left:34px;top:15px;width:1440px;height:85px;border-bottom:4px solid #d6a23c;display:flex;align-items:center;gap:38px;}
+.machine .brand > div {color:#e7d8b8;font-size:34px;letter-spacing:0;}
+.machine .brand strong {font-size:60px;transform:none;font-style:italic;letter-spacing:-2px;}
+.machine .brand em {color:inherit;}
+.machine .brand > span {position:static;border:0;padding:0;width:auto;font-size:22px;letter-spacing:1px;}
+.machine .vents {display:none;}
+.lcd-case {left:34px;top:115px;width:660px;height:292px;padding:12px 20px 0;border-radius:10px;}
+.lcd {height:228px;}
+.lcd-title {font-size:20px;}
+.wave-area {height:87px;}
+#waveform {height:82px;}
+#lcd-name {max-width:330px;}
+.utility {left:40px;top:420px;width:650px;}
+.mode-controls {left:40px;top:505px;grid-template-columns:100px 100px;gap:12px;}
+.data-section {left:277px;top:480px;}
+.cursor {left:520px;top:505px;}
+.volume {left:34px;top:635px;width:106px;height:310px;border-color:#77705e;}
+.fader-track,.fader-track:before,.fader-track input {height:228px;}
+.sample-edit {left:153px;top:670px;width:540px;height:114px;}
+.degradation {left:153px;top:790px;width:540px;height:105px;border:1px solid #81765f;box-shadow:none;background:#242522;}
+.effects {left:722px;top:813px;width:745px;height:91px;border-color:#81765f;}
+.effects > div {justify-content:center;gap:72px;}
+.effects > div + div {padding-left:0;gap:72px;}
+.effects .fx-label,.effects > div + div .fx-label {left:42%;top:0;}
+.transport {left:153px;top:910px;width:540px;}
+.pad-bed {left:710px;top:115px;width:757px;height:684px;padding:42px 12px 14px;gap:12px;background:#171816;border:1px solid #81765f;box-shadow:inset 0 2px 5px #000;}
+.pad-bed:before {content:"PERFORMANCE PADS";position:absolute;top:7px;left:14px;right:14px;background:linear-gradient(#f2e5ca,#c5ad84);color:#29251d;font-size:22px;font-weight:bold;padding:3px 12px;border-radius:4px;}
+.pad {background:linear-gradient(135deg,#e9d8b8,#bca17c);border:4px solid #30291f;border-bottom-width:8px;border-radius:9px;padding:8px 10px;}
+.pad-hit {color:#29251e;}
+.pad-heading strong {font-size:32px;line-height:36px;border-color:#8f795a;}
+.sample-name {font-size:21px;line-height:25px;padding-top:4px;}
+.pad-state {font-size:12px;letter-spacing:.5px;opacity:.8;margin:5px 0;}
+.pad-counts {border-color:#8f795a;padding-top:5px;gap:5px;}
+.pad-counts button {color:#2c251b;background:linear-gradient(#f5e7cc,#c9ae85);font-size:19px;border:1px solid #776348;line-height:24px;padding:2px 7px;}
+.pad.playing {background:linear-gradient(#ffd57b,#dca33e);}
+.pad.playing .pad-state {color:#392500;}
+.pad-wave {display:block;width:100%;height:62px;background:#17140d;border:1px solid #85704b;border-radius:4px;margin-top:5px;flex-shrink:0;}
+.rotary output {color:#e7d8b8;}
+.knob:before {background:radial-gradient(circle at 35% 20%,#555753,#222421 70%);border-color:#77776c;}
+.knob i:after {background:#e9b64d;}
+.machine fieldset legend {color:#e7d8b8;}
+.machine .cursor i {background:#393a35;border-color:#77705e;}
+.midi-controls,.v2-controls {background:#252624;border:1px solid #575348;border-radius:5px;}
+.v2-controls button,.midi-controls button {background:linear-gradient(#454744,#242624);color:#e7d8b8;border-color:#111;border-radius:4px;box-shadow:inset 0 1px 1px #777,0 2px 2px #000;}
