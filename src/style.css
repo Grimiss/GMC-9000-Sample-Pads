@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 08'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 09'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1595,3 +1595,42 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine .cycle-toggle {font-size:12px;padding:2px 8px;position:absolute;right:16px;bottom:47px;}
 .machine .lcd-counts.expanded {position:absolute;bottom:70px;left:15px;right:15px;background:#1a1409;padding:5px;z-index:3;}
 .machine .pad.playing {background:linear-gradient(#ffda79,#e9a324);}
+
+/* Amber 09 performance console */
+.machine .pad-bed {left:12px;top:380px;width:470px;height:370px;padding:0;border:0;background:none;box-shadow:none;grid-template-columns:repeat(3,116px);grid-template-rows:repeat(3,116px);gap:7px;}
+.machine .pad-bed:before {display:none;}
+.machine .lcd-case {left:12px;top:88px;width:650px;height:245px;}
+.machine .lcd-case .function-keys,.machine .lcd-case #loop,.machine .lcd-case .cycle-toggle {display:none;}
+.machine .sampling-panel {display:none;}
+.console-tools {position:absolute;left:12px;top:340px;width:650px;height:32px;display:flex;gap:8px;}
+.console-tools button {flex:1;font-size:16px;}
+.performance-view {position:absolute;left:674px;top:88px;width:838px;height:284px;background:#11130e;border:5px solid #080908;border-radius:8px;padding:10px;color:#eab044;}
+.performance-view b {font-size:17px;}
+.performance-view canvas {width:100%;height:238px;display:block;}
+.console-mixer {position:absolute;left:494px;top:380px;width:820px;height:370px;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;}
+.mix-channel {display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(#30312e,#222320);border:1px solid #69675e;border-radius:4px;padding:9px 4px;color:#e7d8b8;}
+.mix-channel b {color:#eab044;font-size:22px;}
+.mix-channel label {display:flex;flex-direction:column;align-items:center;font-size:14px;width:100%;gap:3px;}
+.mix-channel label input {width:90%;accent-color:#eab044;}
+.mix-switches {display:flex;gap:4px;}
+.mix-switches button {width:30px;height:28px;font-size:15px;}
+.mix-fader {display:flex;flex:1;align-items:center;gap:9px;min-height:0;}
+.mix-fader input {writing-mode:vertical-lr;direction:rtl;width:32px;height:150px;accent-color:#d6c6a9;}
+.mix-fader meter {writing-mode:vertical-lr;direction:rtl;width:9px;height:150px;accent-color:#eab044;}
+.machine .volume {left:1326px;top:390px;width:186px;height:180px;border:0;}
+.machine .transport {left:1326px;top:590px;width:186px;height:80px;}
+.machine .utility {left:12px;top:755px;width:650px;height:38px;}
+.machine .midi-controls {left:674px;top:755px;right:12px;height:38px;}
+.machine .v2-controls {top:798px;}
+#sample-editor-dialog {width:min(94vw,1000px);max-height:90vh;background:#252623;color:#e7d8b8;padding:18px;border:2px solid #82755d;overflow:auto;}
+#sample-editor-dialog::backdrop {background:#000a;}
+.editor-heading {display:flex;justify-content:space-between;font-size:20px;margin-bottom:12px;}
+.editor-content {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.machine #sample-editor-dialog .editor-content > * {position:relative;inset:auto;width:auto;height:auto;min-height:125px;box-sizing:border-box;}
+.machine #sample-editor-dialog .lcd-case {grid-column:1/-1;min-height:260px;}
+.machine #sample-editor-dialog .lcd-case .function-keys {display:flex;}
+.machine #sample-editor-dialog .lcd-case #loop,.machine #sample-editor-dialog .lcd-case .cycle-toggle {display:inline-block;}
+.machine #sample-editor-dialog .lcd-case .lcd-counts {display:flex;position:static;}
+.machine #sample-editor-dialog .effects {display:flex;flex-direction:row;}
+.machine #sample-editor-dialog .mode-controls {display:grid;}
+.machine #sample-editor-dialog .wave-area {touch-action:none;}
