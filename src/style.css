@@ -1859,3 +1859,7 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine > .console-mixer .mix-fader {align-items:flex-start;padding-top:2px;min-height:0;}
 .machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:132px;}
 .machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:132px;}
+
+/* Amber 27 — per-lane pattern commands */
+.machine .seq-row{grid-template-columns:24px repeat(16,minmax(0,1fr)) 27px 30px 27px 55px;}
+.machine .seq-row button:not(.seq-step){padding-inline:1px;font-size:10px;}
