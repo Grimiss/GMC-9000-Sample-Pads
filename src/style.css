@@ -27,7 +27,7 @@ button {
 }
 button:focus-visible,
 input:focus-visible {
-  outline: 3px solid #38e9b0;
+  outline: 3px solid #f4c65e;
   outline-offset: 4px;
 }
 button:disabled {
@@ -96,15 +96,15 @@ fieldset,
   height: 195px;
   border: 3px solid #050a06;
   border-radius: 10px;
-  color: #7cedbc;
-  background: radial-gradient(ellipse, #002719, #001208 80%);
+  color: #ffd06a;
+  background: radial-gradient(ellipse, #302008, #140d03 80%);
   box-shadow:
     inset 0 0 15px #000,
     0 0 0 4px #131711;
   font-family: "Courier New", monospace;
   padding: 2px 15px;
   position: relative;
-  text-shadow: 0 0 4px #50e4a63a;
+  text-shadow: 0 0 4px #ffbd503a;
 }
 .lcd-title {
   text-align: center;
@@ -114,7 +114,7 @@ fieldset,
   line-height: 32px;
 }
 .lcd-inner {
-  border: 1px solid #76edb5;
+  border: 1px solid #e9b64d;
   padding: 5px 10px;
 }
 .lcd-name {
@@ -130,11 +130,11 @@ fieldset,
   max-width: 242px;
 }
 .lcd button {
-  border: 1px solid #79ecb9;
+  border: 1px solid #f2bd55;
   border-radius: 4px;
-  color: #82efc0;
+  color: #ffd06a;
   background: transparent;
-  box-shadow: inset 0 0 4px #499e6a;
+  box-shadow: inset 0 0 4px #a87925;
   font-size: 20px;
   font-weight: normal;
   line-height: 25px;
@@ -184,7 +184,7 @@ canvas {
   padding: 5px 3px 0;
 }
 .lcd-tabs b {
-  color: #38654d;
+  color: #a58342;
   font-weight: normal;
 }
 #status {
@@ -223,7 +223,7 @@ canvas {
 }
 .brand > div {
   font-family: Arial, sans-serif;
-  color: #9b1007;
+  color: #99600b;
   font-weight: 950;
   font-size: 46px;
   letter-spacing: -2px;
@@ -238,7 +238,7 @@ canvas {
 }
 .brand em {
   font-style: normal;
-  color: #9b1007;
+  color: #99600b;
 }
 .brand > span {
   position: absolute;
@@ -246,9 +246,9 @@ canvas {
   top: 51px;
   font-size: 24px;
   font-weight: 900;
-  border-left: 4px solid #9b1007;
+  border-left: 4px solid #99600b;
   padding: 3px 0 10px 20px;
-  border-bottom: 5px solid #9b1007;
+  border-bottom: 5px solid #99600b;
   white-space: nowrap;
 }
 .vents {
@@ -553,7 +553,7 @@ canvas {
   z-index: 2;
 }
 .knob:focus-within {
-  outline: 2px solid #54dca1;
+  outline: 2px solid #e9b64d;
   outline-offset: 4px;
 }
 .rotary output {
@@ -884,7 +884,7 @@ footer {
   font-family: monospace;
 }
 footer span:last-child {
-  color: #8cbaa0;
+  color: #d6b36a;
 }
 @media (max-width: 600px) {
   footer {
@@ -1299,8 +1299,8 @@ footer {
 }
 #v2-status {
   padding: 8px;
-  background: #1a3023;
-  color: #b8ecc9;
+  background: #302410;
+  color: #f5d28a;
   font-family: monospace;
   font-size: 14px;
 }
@@ -1336,3 +1336,6 @@ body.exporting #v2-panel #song-export-cancel {
   opacity: 1;
   background: #f8bf64;
 }
+
+/* Track 8 amber preview */
+body::after { content: 'TRACK 8 · AMBER 01'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
