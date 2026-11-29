@@ -1055,7 +1055,7 @@ setInterval(()=>{
  for(let id=0;id<9;id++){const y=20+id*25;tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  for(const v of engine.voices.filter(v=>v.pad===id)){const a=Math.max(44,520+(v.start-now)*24),b=Math.min(994,520+(v.end-now)*24);if(b>a){tx.fillStyle=v.start<=now?"#eab044":"#725526";tx.fillRect(a,y+3,b-a,16);}}
  const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
- const el=document.querySelector('[data-pad="'+id+'"] .pad-state');if(el&&pads[id].buffer)el.textContent=modeOf(pads[id]);
+ const el=document.querySelector('[data-pad="'+id+'"] .pad-state');
  }tx.fillStyle="#ffe2a0";tx.fillRect(520,18,2,225);
 },80);
 
@@ -1084,10 +1084,13 @@ const globalMenu=document.createElement("details");globalMenu.className="global-
 for(const [label,id] of [["LOAD","project-load"],["SAVE","project-export"],["MIDI REC","midi-rec"],["PLAY","play"],["PAUSE","pause"],["SCENES","quick-scene"],["FX","quick-fx"]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();globalMenu.append(b);}
 
 /* Amber 11: hardware-style mixer controls and pad order. */
-document.querySelectorAll<HTMLElement>(".pad").forEach(el=>{el.style.order=String(Number(el.dataset.pad));});
+document.querySelectorAll<HTMLElement>(".pad").forEach(el=>{const id=Number(el.dataset.pad);el.style.order=String((2-Math.floor(id/3))*3+id%3);});
 document.querySelectorAll<HTMLElement>(".mix-channel label").forEach(label=>{
  const input=label.querySelector("input")!;const dial=document.createElement("span");dial.className="mix-dial";dial.innerHTML="<i></i>";label.append(dial);dial.append(input);
  const update=()=>dial.style.setProperty("--angle",((Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*270-135)+"deg");input.addEventListener("input",update);update();
 });
 const modeReadout=document.createElement("span");modeReadout.className="console-mode-readout";toolsBar.prepend(modeReadout);
 setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)+(modeOf(p)==="CYCLE"?" · PLAY "+p.play+" / REST "+p.rest:"");},150);
+
+/* Amber 12: integrate screen controls into the bezel. */
+lcd.append(toolsBar);
