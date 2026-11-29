@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 12'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 13'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1520,7 +1520,7 @@ box-shadow:inset 0 2px 3px #8b8b80,inset 0 -3px 4px #000,0 14px 26px #000b;}
 
 /* Wide front panel, 1600 x 850, all existing controls retained. */
 .machine {width:1600px;height:850px;border-inline-width:34px;background:
-url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23b0b0b0' surfaceScale='4'%3E%3CfeDistantLight azimuth='220' elevation='35'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") padding-box,linear-gradient(145deg,#191a19,#101110) padding-box,repeating-linear-gradient(90deg,#502b17,#a86a38 3px,#79451f 6px,#c18b51 8px,#75421f 11px) border-box;}
+url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23b0b0b0' surfaceScale='4'%3E%3CfeDistantLight azimuth='220' elevation='35'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") padding-box,linear-gradient(145deg,#191a19,#101110) padding-box,repeating-linear-gradient(115deg,#181818 0px,#242424 1px,#111 2px,#1c1c1c 4px) border-box;}
 .machine .brand {left:12px;top:3px;width:1500px;height:72px;gap:28px;}
 .machine .brand strong {font-size:64px;}
 .machine .brand > div {font-size:29px;}
@@ -1719,3 +1719,17 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .mix-fader input::-webkit-slider-runnable-track {width:6px;height:140px;background:#0d0e0c;border:1px solid #666;border-radius:3px;}
 .mix-fader input::-webkit-slider-thumb {appearance:none;-webkit-appearance:none;width:26px;height:17px;margin-left:-10px;background:linear-gradient(to bottom,#343532 0%,#181916 44%,#f4f1e8 44%,#f4f1e8 56%,#141512 56%,#292a27 100%);border:1px solid #090a08;border-radius:2px;box-shadow:0 2px 3px #000;}
 .mix-fader input::-moz-range-thumb {width:26px;height:17px;background:linear-gradient(to bottom,#343532 0%,#181916 44%,#f4f1e8 44%,#f4f1e8 56%,#141512 56%,#292a27 100%);border:1px solid #090a08;border-radius:2px;}
+
+/* Amber 13 */
+.machine .lcd-case .lcd {position:relative;box-sizing:border-box;}
+.machine .lcd-case .lcd .console-tools {position:absolute!important;inset:auto 12px 8px 12px!important;width:auto!important;height:28px!important;margin:0!important;transform:none!important;display:flex;gap:8px;align-items:center;}
+.machine .lcd-case .lcd .console-tools button {flex:1;min-width:0;height:26px;padding:2px 6px;background:#eab044!important;color:#17170f!important;border:1px solid #eab044!important;box-shadow:none!important;text-shadow:none!important;border-radius:1px!important;font: bold 13px monospace!important;}
+.machine .lcd-case .lcd .console-tools button:active {background:#fff0a0!important;}
+.machine > .lcd-case .wave-area {height:95px;}
+.machine > .lcd-case #waveform {height:94px;}
+.machine > .pad-bed .pad {background:linear-gradient(145deg,#454744,#30322f);border-color:#20211f;color:#e8dfca;box-shadow:inset 0 1px 2px #ffffff24,0 4px 5px #000b;}
+.machine > .pad-bed .pad.selected {background:linear-gradient(145deg,#4a4940,#34342d);border-color:#eab044;box-shadow:inset 0 0 0 1px #eab044,0 0 8px #eab04455;}
+.machine > .pad-bed .pad .pad-hit,.machine > .pad-bed .pad .sample-name,.machine > .pad-bed .pad .pad-state,.machine > .pad-bed .pad strong {color:#e8dfca;}
+.machine > .pad-bed .pad.selected strong {color:#eab044;}
+.machine > .pad-bed .pad .pad-wave {background:transparent!important;border:0!important;border-radius:0;}
+.machine > .pad-bed .pad.recording {border-color:#d94b3f;}
