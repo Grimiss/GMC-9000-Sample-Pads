@@ -1788,3 +1788,24 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 /* Amber 20 */
 .machine > .pad-bed .pad-heading {position:relative;padding-bottom:15px;}
 .machine > .pad-bed .pad-mode-label {position:absolute;left:0;bottom:0;font-size:10px;line-height:12px;color:#eab044;white-space:nowrap;}
+
+/* Amber 21 dual display */
+.performance-view [hidden]{display:none!important;}
+.seq-header{display:flex;align-items:center;gap:4px;height:24px;background:#11130e;padding:2px 4px;color:#eab044;}
+.seq-header button,.seq-row button{font: bold 10px monospace;color:#eab044;background:#29271e;border:1px solid #78613a;border-radius:3px;padding:1px 4px;min-width:0;}
+.seq-header button.lit,.seq-row button.lit,.seq-row button.on{background:#d4a044;color:#171710;}
+.seq-controls{display:flex;align-items:center;gap:5px;margin-left:auto;}
+.seq-controls input{width:45px;background:#171710;color:#eab044;border:1px solid #78613a;font:12px monospace;}
+.machine > .performance-view canvas{height:184px;}
+.seq-grid{display:grid;grid-template-rows:repeat(9,1fr);gap:2px;height:211px;background:#11130e;padding:3px 4px;}
+.seq-row{display:grid;grid-template-columns:24px repeat(16,minmax(0,1fr)) 30px 65px;gap:2px;align-items:stretch;min-height:0;}
+.seq-row .seq-step{padding:0;background:#29271e;border-color:#51462e;}
+.seq-row .seq-step:nth-child(4n+2){background:#49402a;}
+.seq-row .seq-step.on{background:#d4a044;}
+.seq-row .seq-step.current{outline:2px solid #fff0ba;outline-offset:-2px;}
+.seq-row .seq-step.outside{opacity:.3;}
+.seq-chance{display:flex;align-items:center;justify-content:space-between;font:10px monospace;color:#eab044;--angle:135deg;}
+.seq-knob{position:relative;width:19px;height:19px;border-radius:50%;background:#34332b;border:1px solid #9a783b;}
+.seq-knob i{position:absolute;inset:2px;transform:rotate(var(--angle));}
+.seq-knob i:before{content:"";position:absolute;top:0;left:50%;width:2px;height:6px;background:#f4cc77;}
+.seq-knob input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;}
