@@ -33,6 +33,9 @@ export class Sampler {
   next = new Map<number, number>();
   timer = 0;
   seqEnabled = true;
+  stepMode = false;
+  stepDuration(id: number) { const p=pads[id]; if(!p.buffer)return 0; const b=p.buffer; const processed=!!(p.pitch || (p.stretch??1)!==1 || p.fadeIn || p.fadeOut || p.crossfade); const length=processed?Math.max(1,Math.round(Math.max(1,Math.floor((p.end-p.start)*b.length))*(p.stretch??1)))/b.sampleRate:(p.end-p.start)*b.duration; return Math.max(.001,length/(p.speed*2**(studio.fx.pitch/12))); }
+
   output!: GainNode;
   limiter!: DynamicsCompressorNode;
   filter!: BiquadFilterNode;
@@ -131,7 +134,7 @@ export class Sampler {
     if (this.status === "paused") await this.play();
     const p = pads[id];
     if (!p.buffer) return;
-    if (independent || modeOf(p) === "ONE SHOT") {
+    if (this.stepMode || independent || modeOf(p) === "ONE SHOT") {
       if (p.retrigger === "replace")
         this.cancelPadOwner(id, independent ? "manual" : "manual");
       if (this.status === "stopped") {
@@ -259,7 +262,7 @@ export class Sampler {
       ...p,
       reverse: p.reverse !== studio.fx.reverse,
     });
-    if(p.pingPong && owner !== "step16"){
+    if(p.pingPong && owner !== "step16" && !this.stepMode){
       const base=prepared ?? p.buffer;
       const a=prepared?0:Math.floor(p.start*base.length);
       const n=prepared?base.length:Math.max(1,Math.floor(p.end*base.length)-a);
