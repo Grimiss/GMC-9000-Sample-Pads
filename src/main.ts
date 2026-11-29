@@ -118,8 +118,8 @@ function drawWave() {
   }
   const data = p.buffer.getChannelData(0);
   ctx.fillStyle = "#49320e";
-  ctx.fillRect(0, 0, 780 * p.start, 66);
-  ctx.fillRect(780 * p.end, 0, 780 * (1 - p.end), 66);
+  ctx.fillRect(0, 0, 780 * (p.reverse?1-p.end:p.start), 66);
+  ctx.fillRect(780 * (p.reverse?1-p.start:p.end), 0, 780 * (p.reverse?p.start:1-p.end), 66);
   ctx.strokeStyle = "#ffc65a";
   ctx.beginPath();
   for (let x = 0; x < 780; x++) {
@@ -127,20 +127,20 @@ function drawWave() {
     const from = Math.floor((x * data.length) / 780),
       to = Math.floor(((x + 1) * data.length) / 780);
     for (let i = from; i < to; i += Math.max(1, Math.floor((to - from) / 80)))
-      peak = Math.max(peak, Math.abs(data[i]));
+      peak = Math.max(peak, Math.abs(data[p.reverse ? data.length-1-i : i]));
     ctx.moveTo(x, 33 - peak * 30);
     ctx.lineTo(x, 33 + peak * 30);
   }
   ctx.stroke();
   ctx.fillStyle = "#efffb9";
-  ctx.fillRect(780 * p.start, 0, 2, 66);
-  ctx.fillRect(780 * p.end - 2, 0, 2, 66);
-  const dur=p.buffer.duration; const a=780*p.start,b=780*p.end; ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
+  ctx.fillRect(780 * (p.reverse?1-p.end:p.start), 0, 2, 66);
+  ctx.fillRect(780 * (p.reverse?1-p.start:p.end) - 2, 0, 2, 66);
+  const dur=p.buffer.duration; const a=780*(p.reverse?1-p.end:p.start),b=780*(p.reverse?1-p.start:p.end); ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
   const phase = engine.phase(selected);
   if (phase?.audible) {
     ctx.fillStyle = "#fff6cb";
     ctx.fillRect(
-      (p.start + phase.position * (p.end - p.start)) * 780,
+      ((p.reverse?1-p.end:p.start) + phase.position * (p.end - p.start)) * 780,
       0,
       2,
       66,
@@ -570,7 +570,7 @@ function drawPadPreview(el: HTMLElement, p: Pad, position?: number) {
   ctx.strokeStyle = "#efb94d";
   ctx.beginPath();
   for (let x = 0; x < 220; x++) {
-    const h = Math.max(1, peaks[x] * 29);
+    const h = Math.max(1, peaks[p.reverse ? 219-x : x] * 29);
     ctx.moveTo(x + .5, 32-h);
     ctx.lineTo(x + .5, 32+h);
   }
@@ -580,7 +580,7 @@ function drawPadPreview(el: HTMLElement, p: Pad, position?: number) {
   ctx.fillRect(p.end*220,0,(1-p.end)*220,64);
   if (position !== undefined) {
     ctx.fillStyle = "#fff1bd";
-    ctx.fillRect((p.start+position*(p.end-p.start))*220,0,2,64);
+    ctx.fillRect(((p.reverse?1-p.end:p.start)+position*(p.end-p.start))*220,0,2,64);
   }
 }
 installViewportFit();
@@ -596,17 +596,19 @@ setInterval(() => {
       "playing",
       !!phase?.audible && p.armed && engine.status === "playing",
     );
+    const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
+    const modeText=p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
       ? (audioInput.recording && recordPad === id ? "RECORDING · TAP TO FINISH" : "TAP TO RECORD")
       : !p.armed
         ? `${p.buffer.duration.toFixed(2)} SEC · READY`
         : engine.status === "paused"
-          ? "PAUSED"
+          ? `${p.buffer.duration.toFixed(2)} SEC · PAUSED`
           : engine.status === "stopped"
-            ? "READY"
+            ? `${p.buffer.duration.toFixed(2)} SEC · READY`
             : phase?.audible
-              ? "PLAYING"
-              : "REST";
+              ? `${p.buffer.duration.toFixed(2)} SEC · PLAYING`
+              : `${p.buffer.duration.toFixed(2)} SEC · REST`;
   });
   $("#play").classList.toggle("lit", engine.status === "playing");
   $("#pause").classList.toggle("lit", engine.status === "paused");
