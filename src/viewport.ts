@@ -22,6 +22,9 @@ export function installViewportFit() {
       parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
     const availableWidth = Math.max(1, width - horizontal - 12);
     app.style.width = `${availableWidth}px`;
+    for (const el of Array.from(app.children)) {
+      if (el.classList.contains("midi-controls") || el.classList.contains("v2-controls") || el.tagName === "FOOTER") machine.append(el);
+    }
     const extras = Array.from(app.children)
       .filter((el) => el !== viewport)
       .reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
@@ -35,10 +38,10 @@ export function installViewportFit() {
         parseFloat(margins.marginBottom) -
         4,
     );
-    const scale = Math.min(availableWidth / 1536, availableHeight / 1024);
+    const scale = Math.min(availableWidth / 1600, availableHeight / 850);
     machine.style.transform = `scale(${scale})`;
-    viewport.style.width = `${1536 * scale}px`;
-    viewport.style.height = `${1024 * scale}px`;
+    viewport.style.width = `${1600 * scale}px`;
+    viewport.style.height = `${850 * scale}px`;
   };
   const requestFit = () => {
     if (!frame) frame = requestAnimationFrame(fit);
