@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 10'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 11'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1657,3 +1657,49 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine #sample-editor-dialog .lcd-case .lcd-counts.expanded {display:flex;}
 .machine #sample-editor-dialog .sample-edit label:has(#start),.machine #sample-editor-dialog .sample-edit label:has(#end) {display:none;}
 .machine #sample-editor-dialog #waveform {touch-action:none;cursor:ew-resize;}
+
+/* Amber 11 — approved hardware layout */
+.machine > .brand {left:16px;top:20px;width:210px;height:235px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:14px;border-bottom:3px solid #d6a23c;padding:8px 0;}
+.machine > .brand > div {font-size:27px;line-height:30px;white-space:normal;}
+.machine > .brand strong {font-size:36px;line-height:42px;white-space:nowrap;letter-spacing:-1.5px;}
+.machine > .brand > span {font-size:17px;line-height:21px;white-space:normal;}
+.machine > .brand:after {margin:0;font-size:12px;padding:6px;white-space:nowrap;}
+.machine > .lcd-case {left:240px;top:12px;width:1270px;height:166px;padding:8px;}
+.machine > .lcd-case .lcd {height:144px;width:100%;padding:5px 15px;}
+.machine > .lcd-case .lcd-inner {width:100%;border:0;}
+.machine > .lcd-case .wave-area {height:92px;width:100%;}
+.machine > .lcd-case #waveform {width:calc(100% - 35px);height:90px;min-width:0;}
+.machine > .lcd-case #lcd-name {max-width:900px;}
+.machine > .console-tools {left:240px;top:184px;width:1270px;height:34px;align-items:center;}
+.console-mode-readout {color:#eab044;font-size:17px;font-weight:bold;flex:2;}
+.machine > .performance-view {left:240px;top:228px;width:655px;height:260px;}
+.machine > .performance-view canvas {height:214px;}
+.machine > .console-mixer {left:240px;top:498px;width:655px;height:326px;gap:2px;}
+.machine > .pad-bed {left:906px;top:228px;width:604px;height:596px;display:grid;grid-template-columns:repeat(3,194px);grid-template-rows:repeat(3,194px);gap:7px;padding:0;}
+.machine > .pad-bed .pad {width:194px;height:194px;padding:10px;border-radius:12px;}
+.machine > .pad-bed .pad-heading {gap:6px;}
+.machine > .pad-bed .pad-heading strong {font-size:28px;line-height:30px;padding-right:4px;}
+.machine > .pad-bed .sample-name {font-size:17px;line-height:20px;white-space:normal;letter-spacing:0;}
+.machine > .pad-bed canvas {width:100%;height:78px;max-height:none;}
+.machine > .pad-bed .pad-state {font-size:12px;letter-spacing:0;text-align:center;margin:0;}
+.machine > .pad-bed .pad-hit {justify-content:space-between;}
+.machine > .performance-nav {left:24px;top:280px;width:194px;gap:12px;}
+.machine > .performance-nav button {height:44px;font-size:18px;}
+.machine > .volume {left:24px;top:465px;width:194px;height:205px;}
+.machine > .volume .knob {width:132px;height:132px;}
+.machine > .volume .rotary {font-size:19px;}
+.machine > .transport {left:24px;top:715px;width:194px;height:88px;justify-content:center;}
+.machine > .transport #stop {width:170px;height:48px;}
+.mix-channel {padding:5px 2px;gap:5px;}
+.mix-channel b {font-size:20px;}
+.mix-channel label {font-size:12px;gap:1px;}
+.mix-dial {position:relative;display:block;width:35px;height:35px;border-radius:50%;border:1px solid #777;background:radial-gradient(circle at 35% 25%,#555,#171817 80%);box-shadow:0 2px 3px #000;}
+.mix-dial i {position:absolute;inset:4px;transform:rotate(var(--angle));}
+.mix-dial i:after {content:"";position:absolute;left:calc(50% - 1px);top:0;width:3px;height:10px;background:#eab044;}
+.mix-dial input {position:absolute;inset:0;width:100%!important;height:100%;opacity:0;cursor:ew-resize;margin:0;}
+.mix-fader input,.mix-fader meter {height:140px;}
+.mix-fader input {appearance:none;background:transparent;}
+.mix-fader input::-webkit-slider-runnable-track {width:5px;background:#10110e;border:1px solid #777;border-radius:3px;}
+.mix-fader input::-webkit-slider-thumb {appearance:none;width:24px;height:16px;background:linear-gradient(#f4e4c4,#a99b80 45%,#e9d8b8 50%,#b5a68c);border:1px solid #6c6250;border-radius:2px;box-shadow:0 2px 3px #000;}
+.mix-fader meter::-webkit-meter-bar {background:#151610;border:0;border-radius:0;}
+.mix-fader meter::-webkit-meter-optimum-value {background:#eab044;}
