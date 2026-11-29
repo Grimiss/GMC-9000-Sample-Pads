@@ -1104,16 +1104,3 @@ for(const label of ["ONE SHOT","LOOP","PING PONG","REVERSE"]){
 }
 setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",!!p.pingPong,p.reverse][i]));},100);
 
-/* Amber 18: independent pad mode and status labels */
-document.querySelectorAll<HTMLElement>(".pad").forEach(el=>{
- const status=el.querySelector(".pad-state")!;
- const footer=document.createElement("span");footer.className="pad-footer";
- const type=document.createElement("span");type.className="pad-type";
- status.before(footer);footer.append(type,status);
-});
-setInterval(()=>{document.querySelectorAll<HTMLElement>(".pad").forEach(el=>{
- const p=pads[Number(el.dataset.pad)];const type=el.querySelector(".pad-type");
- if(!p||!type)return;
- const label=p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":modeOf(p)):"";
- if(type.textContent!==label)type.textContent=label;
-});},150);
