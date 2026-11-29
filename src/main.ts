@@ -1082,3 +1082,12 @@ const nav=document.createElement("div");nav.className="performance-nav";machine.
 for(const [label,id] of [["SEQUENCE","midi-edit"],["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
 const globalMenu=document.createElement("details");globalMenu.className="global-actions";globalMenu.innerHTML="<summary>PROJECT / ADVANCED</summary>";nav.append(globalMenu);
 for(const [label,id] of [["LOAD","project-load"],["SAVE","project-export"],["MIDI REC","midi-rec"],["PLAY","play"],["PAUSE","pause"],["SCENES","quick-scene"],["FX","quick-fx"]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();globalMenu.append(b);}
+
+/* Amber 11: hardware-style mixer controls and pad order. */
+document.querySelectorAll<HTMLElement>(".pad").forEach(el=>{el.style.order=String(Number(el.dataset.pad));});
+document.querySelectorAll<HTMLElement>(".mix-channel label").forEach(label=>{
+ const input=label.querySelector("input")!;const dial=document.createElement("span");dial.className="mix-dial";dial.innerHTML="<i></i>";label.append(dial);dial.append(input);
+ const update=()=>dial.style.setProperty("--angle",((Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*270-135)+"deg");input.addEventListener("input",update);update();
+});
+const modeReadout=document.createElement("span");modeReadout.className="console-mode-readout";toolsBar.prepend(modeReadout);
+setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)+(modeOf(p)==="CYCLE"?" · PLAY "+p.play+" / REST "+p.rest:"");},150);
