@@ -259,7 +259,7 @@ export class Sampler {
       ...p,
       reverse: p.reverse !== studio.fx.reverse,
     });
-    if(p.pingPong){
+    if(p.pingPong && owner !== "step16"){
       const base=prepared ?? p.buffer;
       const a=prepared?0:Math.floor(p.start*base.length);
       const n=prepared?base.length:Math.max(1,Math.floor(p.end*base.length)-a);
