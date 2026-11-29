@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 05'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 06'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1493,3 +1493,27 @@ box-shadow:inset 0 2px 3px #8b8b80,inset 0 -3px 4px #000,0 14px 26px #000b;}
 .machine .pad-wave {background:#110e08;border-color:#6b5633;}
 .machine .effects > div {border:1px solid #777367;border-radius:7px;}
 .machine .degradation > b {display:block;background:linear-gradient(#f4e7ca,#d0bd99);color:#201e18;border-radius:3px;padding:4px;}
+
+/* Amber 06: square pads and expanded right-hand control area. */
+.machine .pad-bed {left:20px;top:414px;width:468px;height:482px;box-sizing:border-box;padding:42px 12px 12px;grid-template-columns:repeat(3,136px);grid-template-rows:repeat(3,136px);gap:8px;justify-content:center;align-content:center;}
+.machine .pad {box-sizing:border-box;width:136px;height:136px;padding:5px;min-width:0;min-height:0;}
+.machine .pad-heading {gap:4px;}
+.machine .pad-heading strong {font-size:23px;line-height:24px;padding-right:4px;}
+.machine .sample-name {font-size:14px;line-height:22px;min-width:0;}
+.machine .pad-wave {height:43px;}
+.machine .pad-state {font-size:9px;letter-spacing:0;}
+.machine .pad-counts {gap:2px;justify-content:space-between;}
+.machine .pad-counts button {font-size:12px;padding:2px 3px;line-height:17px;min-width:0;}
+.machine .degradation {left:502px;top:414px;width:438px;height:220px;}
+.machine .mode-controls {left:502px;top:650px;width:438px;height:246px;grid-template-columns:1fr 1fr;align-content:center;gap:12px;padding:20px;}
+.machine .effects {left:954px;top:414px;width:504px;height:300px;}
+.machine .effects > div,.machine .effects > div + div {flex-wrap:nowrap;gap:16px;padding:28px 10px 8px;}
+.machine .effects .knob {width:64px;height:64px;}
+.machine .effects .knob i:after {left:25px;}
+.machine .volume {left:954px;top:726px;width:504px;height:170px;display:flex;justify-content:flex-end;align-items:center;padding:8px 35px;background:transparent;border:1px solid #777367;}
+.machine .volume .rotary {width:160px;font-size:19px;gap:3px;}
+.machine .volume .knob {width:116px;height:116px;background:repeating-conic-gradient(from 225deg,#d9c8a4 0deg 1deg,#222 1deg 15deg);}
+.machine .volume .knob:before {inset:9px;}
+.machine .volume .knob i {inset:12px;}
+.machine .volume .knob i:after {left:calc(50% - 2px);width:4px;height:26px;}
+.machine .volume output {position:static;color:#e9dfc9;font-size:15px;}
