@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 04'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 05'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1465,3 +1465,31 @@ body::after { content: 'TRACK 8 · AMBER 04'; position: fixed; bottom: 4px; righ
 .volume .fader-track:before,.volume .fader-track input {height:68px;}
 .data-section,.cursor {display:none;}
 .utility {top:912px;}
+
+/* Amber 05: factory-new black wrinkle-finish steel and walnut cheeks. */
+.machine {border:5px solid #111;border-inline:26px solid transparent;border-radius:12px;background:
+url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23b5b5b5' surfaceScale='2.4'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23t)' opacity='.23'/%3E%3C/svg%3E") padding-box,
+linear-gradient(145deg,#292a28,#171817 70%,#242523) padding-box,
+repeating-linear-gradient(90deg,#4c2816 0px,#92562d 2px,#b77b45 5px,#74401e 8px,#a56839 11px,#5e321a 13px) border-box;
+box-shadow:inset 0 2px 3px #8b8b80,inset 0 -3px 4px #000,0 14px 26px #000b;}
+.machine:before,.machine:after {content:"";position:absolute;top:7px;bottom:7px;width:15px;z-index:5;pointer-events:none;background:radial-gradient(circle at 50% 8px,#171717 0 2px,#888 3px,#292929 6px,transparent 7px),radial-gradient(circle at 50% calc(100% - 8px),#171717 0 2px,#888 3px,#292929 6px,transparent 7px);}
+.machine:before {left:0}.machine:after {right:0}
+.machine .brand {width:1430px;gap:22px;border-bottom:3px solid #e5a528;text-shadow:0 1px #000;}
+.machine .brand strong {font-family:Arial,sans-serif;font-weight:900;font-size:58px;}
+.machine .brand > div {font-size:27px;}
+.machine .brand > span {font-size:17px;}
+.machine .brand:after {content:"SOUND FACTORY  /  TRACK 8";font-size:15px;white-space:nowrap;}
+.machine fieldset,.machine .sampling-panel,.machine .degradation,.machine .mode-controls,.machine .pad-bed {background:linear-gradient(140deg,#ffffff06,#00000024);border:2px solid #777367;border-radius:9px;box-shadow:inset 0 1px 2px #aaa4,0 3px 5px #0009;}
+.machine fieldset legend,.machine .sampling-panel b,.machine .pad-bed:before {background:linear-gradient(#f4e7ca,#d0bd99);color:#201e18;font-size:19px;font-weight:900;border-radius:3px;text-shadow:0 1px #fff5;}
+.machine button:not(.pad-hit):not(.lit):not(.active):not(#rec):not(#play) {background:linear-gradient(#494a47,#242523 60%,#191a19);color:#e9dfc9;border:1px solid #0a0a09;border-radius:5px;box-shadow:inset 0 1px 1px #9998,0 3px 3px #0009;}
+.machine button.lit,.machine button.active {background:linear-gradient(#ffda79,#e9a324);color:#20180b;box-shadow:inset 0 1px 2px #fff6bd,0 0 8px #f4a72866;}
+.machine .pad {background:linear-gradient(135deg,#f1e2c6,#c7b18d);box-shadow:inset 0 1px 2px #fff9,0 4px 5px #000b;border-color:#39352c;}
+.machine .pad.selected {background:linear-gradient(#ffdb79,#e8a325);border-color:#e8a325;box-shadow:0 0 9px #f4a72a88,inset 0 0 0 2px #ffe2a1;}
+.machine .pad-counts button:not(.lit):not(.active) {background:linear-gradient(#eee0c4,#bca580);color:#29231b;border:1px solid #78654a;box-shadow:inset 0 1px #fff8,0 2px 2px #0005;}
+.machine .knob:before {background:radial-gradient(circle at 32% 22%,#50514e,#272826 55%,#111211 88%);border:2px solid #686960;box-shadow:0 3px 5px #000c,inset 0 1px 2px #aaa5;}
+.machine .knob i:after {background:#ffc044;}
+.machine .lcd {background:radial-gradient(ellipse,#241a08,#0d0b06 80%);border-color:#080807;}
+.machine .lcd-inner {border-color:#b78a38;}
+.machine .pad-wave {background:#110e08;border-color:#6b5633;}
+.machine .effects > div {border:1px solid #777367;border-radius:7px;}
+.machine .degradation > b {display:block;background:linear-gradient(#f4e7ca,#d0bd99);color:#201e18;border-radius:3px;padding:4px;}
