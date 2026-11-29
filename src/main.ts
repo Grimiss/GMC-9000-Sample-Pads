@@ -1033,9 +1033,9 @@ editOpen.onclick=openSampleEditor;
 $("#close-sample-editor").onclick=()=>editDialog.close();
 editDialog.addEventListener("close",()=>{lcdHome.after(lcd);drawWave();});
 const wave = $<HTMLCanvasElement>("#waveform");
-let fadeDrag: "fadeIn"|"fadeOut"|null=null;
-wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();return;}const p=pads[selected];if(!p.buffer)return;const x=(e.clientX-wave.getBoundingClientRect().left)/wave.getBoundingClientRect().width;fadeDrag=x<(p.start+p.end)/2?"fadeIn":"fadeOut";checkpoint();wave.setPointerCapture(e.pointerId);});
-wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
+let fadeDrag: "fadeIn"|"fadeOut"|"start"|"end"|null=null;
+wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();return;}const p=pads[selected];if(!p.buffer)return;const x=(e.clientX-wave.getBoundingClientRect().left)/wave.getBoundingClientRect().width;fadeDrag=Math.abs(x-p.start)<.025?"start":Math.abs(x-p.end)<.025?"end":x<(p.start+p.end)/2?"fadeIn":"fadeOut";checkpoint();wave.setPointerCapture(e.pointerId);});
+wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));if(fadeDrag==="start"||fadeDrag==="end"){const raw=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));p[fadeDrag]=fadeDrag==="start"?Math.min(p.end-.001,raw):Math.max(p.start+.001,raw);}else p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
 const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><canvas width="1000" height="250"></canvas>';machine.append(timeline);
@@ -1058,3 +1058,27 @@ setInterval(()=>{
  const el=document.querySelector('[data-pad="'+id+'"] .pad-state');if(el&&pads[id].buffer)el.textContent=modeOf(pads[id]);
  }tx.fillStyle="#ffe2a0";tx.fillRect(520,18,2,225);
 },80);
+
+/* Amber 10: contextual sample actions and compact performance navigation. */
+const actionMenu=document.createElement("details");
+actionMenu.className="sample-actions";
+actionMenu.innerHTML="<summary>SAMPLE MENU</summary><div class='sample-action-grid'></div>";
+editorContent.append(actionMenu);
+const actionGrid=actionMenu.querySelector(".sample-action-grid")!;
+function action(label:string,fn:()=>void){const b=document.createElement("button");b.textContent=label;b.onclick=fn;actionGrid.append(b);return b;}
+function proxy(label:string,id:string){return action(label,()=>$("#"+id).click());}
+action("LABEL",()=>{const name=prompt("Sample name",pads[selected].name);if(name?.trim()){checkpoint();pads[selected].name=name.trim();render();}});
+action("CROP",()=>safely(async()=>{const p=pads[selected],b=p.buffer;if(!b)return;await engine.init();const a=Math.floor(p.start*b.length),z=Math.max(a+1,Math.floor(p.end*b.length));const out=engine.context.createBuffer(b.numberOfChannels,z-a,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++)out.copyToChannel(b.getChannelData(c).slice(a,z),c);checkpoint();p.buffer=out;p.start=0;p.end=1;engine.changed(selected);render();}));
+proxy("NORMALISE","normalise");proxy("TRIM SILENCE","silence");proxy("AUTO-CHOP","chop");
+action("MAKE MONO",()=>safely(async()=>{const p=pads[selected],b=p.buffer;if(!b||b.numberOfChannels===1)return;await engine.init();const out=engine.context.createBuffer(1,b.length,b.sampleRate),d=out.getChannelData(0);for(let c=0;c<b.numberOfChannels;c++){const src=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=src[i]/b.numberOfChannels;}checkpoint();p.buffer=out;engine.changed(selected);render();}));
+proxy("BOUNCE / RESAMPLE","front-resample");proxy("EXPORT","front-export");proxy("IMPORT","front-import");proxy("COPY","copy");proxy("PASTE","paste");proxy("UNDO","undo");proxy("REDO","redo");proxy("DELETE SAMPLE","clear");proxy("OVERDUB","overdub");
+const modesBar=document.createElement("div");modesBar.className="sample-modes";
+for(const mode of ["ONE SHOT","LOOP","CYCLE"] as const){const b=document.createElement("button");b.textContent=mode;b.dataset.mode=mode;b.onclick=()=>{checkpoint();const p=pads[selected];engine.cancel(selected);p.armed=false;p.mode=mode;p.loop=mode!=="ONE SHOT";render();refreshMode();};modesBar.append(b);}
+const cross=document.createElement("label");cross.className="crossfade-setting";cross.innerHTML='LOOP CROSSFADE (s) <input type="number" min="0" max="5" step=".001" value="0">';const crossInput=cross.querySelector("input")!;crossInput.onchange=()=>{checkpoint();pads[selected].crossfade=Math.max(0,Math.min(5,Number(crossInput.value)||0));engine.changed(selected);};
+editorContent.prepend(modesBar,cross);
+function refreshMode(){const p=pads[selected],mode=modeOf(p);modesBar.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.dataset.mode===mode));cyclePanel.classList.toggle("expanded",mode==="CYCLE");cross.hidden=mode!=="LOOP";if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??0);}
+setInterval(()=>{if(editDialog.open)refreshMode();},120);
+const nav=document.createElement("div");nav.className="performance-nav";machine.append(nav);
+for(const [label,id] of [["SEQUENCE","midi-edit"],["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
+const globalMenu=document.createElement("details");globalMenu.className="global-actions";globalMenu.innerHTML="<summary>PROJECT / ADVANCED</summary>";nav.append(globalMenu);
+for(const [label,id] of [["LOAD","project-load"],["SAVE","project-export"],["MIDI REC","midi-rec"],["PLAY","play"],["PAUSE","pause"],["SCENES","quick-scene"],["FX","quick-fx"]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();globalMenu.append(b);}
