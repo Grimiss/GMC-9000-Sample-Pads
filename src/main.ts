@@ -135,6 +135,7 @@ function drawWave() {
   ctx.fillStyle = "#efffb9";
   ctx.fillRect(780 * p.start, 0, 2, 66);
   ctx.fillRect(780 * p.end - 2, 0, 2, 66);
+  const dur=p.buffer.duration; const a=780*p.start,b=780*p.end; ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
   const phase = engine.phase(selected);
   if (phase?.audible) {
     ctx.fillStyle = "#fff6cb";
@@ -1013,3 +1014,47 @@ cyclePanel.before(cycleButton);
 cycleButton.className = "cycle-toggle";
 const stopLabel = $("#stop").closest("label")!;
 stopLabel.firstChild!.textContent = "STOP ALL";
+
+/* Performance console: relocate existing controls, preserving their handlers. */
+const machine = $(".machine");
+const editDialog = document.createElement("dialog");
+editDialog.id = "sample-editor-dialog";
+editDialog.innerHTML = '<div class="editor-heading">SAMPLE EDITOR <button id="close-sample-editor">DONE</button></div><div class="editor-content"></div>';
+machine.append(editDialog);
+const editorContent = editDialog.querySelector(".editor-content")!;
+const lcd = $(".lcd-case");
+const lcdHome = document.createElement("div");
+lcd.before(lcdHome);
+for(const selector of [".sample-edit",".front-envelope",".degradation",".front-filter",".effects",".mode-controls"]) editorContent.append($(selector));
+const editOpen = document.createElement("button"); editOpen.textContent="EDIT SAMPLE"; editOpen.id="open-sample-editor";
+const toolsBar = document.createElement("div"); toolsBar.className="console-tools"; toolsBar.append(editOpen,$("#front-import"),$("#front-resample"),$("#front-export")); machine.append(toolsBar);
+function openSampleEditor(){editorContent.prepend(lcd);editDialog.showModal();drawWave();}
+editOpen.onclick=openSampleEditor;
+$("#close-sample-editor").onclick=()=>editDialog.close();
+editDialog.addEventListener("close",()=>{lcdHome.after(lcd);drawWave();});
+const wave = $<HTMLCanvasElement>("#waveform");
+let fadeDrag: "fadeIn"|"fadeOut"|null=null;
+wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();return;}const p=pads[selected];if(!p.buffer)return;const x=(e.clientX-wave.getBoundingClientRect().left)/wave.getBoundingClientRect().width;fadeDrag=x<(p.start+p.end)/2?"fadeIn":"fadeOut";checkpoint();wave.setPointerCapture(e.pointerId);});
+wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
+wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
+wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><canvas width="1000" height="250"></canvas>';machine.append(timeline);
+const tc=timeline.querySelector("canvas")!,tx=tc.getContext("2d")!;
+const mixer=document.createElement("section");mixer.className="console-mixer";machine.append(mixer);
+const meters: HTMLMeterElement[]=[];
+for(let id=0;id<9;id++){
+ const ch=document.createElement("div");ch.className="mix-channel";ch.innerHTML='<b>'+String(id+1).padStart(2,"0")+'</b><label>PAN<input aria-label="Pan" type="range" min="-1" max="1" step=".01" value="0"></label><label>FX<input aria-label="FX send" type="range" min="0" max="1" step=".01" value="0"></label><div class="mix-switches"><button>M</button><button>S</button></div><div class="mix-fader"><input aria-label="Level" type="range" min="0" max="1" step=".01" value=".75"><meter min="0" max="1" value="0"></meter></div>';
+ mixer.append(ch);const [pan,send,level]=Array.from(ch.querySelectorAll("input"));const [mute,solo]=Array.from(ch.querySelectorAll("button"));meters.push(ch.querySelector("meter")!);
+ pan.oninput=()=>{pads[id].pan=Number(pan.value);engine.mix(id);};send.oninput=()=>{engine.sends[id]=Number(send.value);engine.mix(id);};level.oninput=()=>engine.level(id,Number(level.value));
+ mute.onclick=()=>{engine.muted.has(id)?engine.muted.delete(id):engine.muted.add(id);mute.classList.toggle("lit",engine.muted.has(id));engine.mix(id);};
+ solo.onclick=()=>{engine.soloed.has(id)?engine.soloed.delete(id):engine.soloed.add(id);solo.classList.toggle("lit",engine.soloed.has(id));pads.forEach(p=>engine.mix(p.id));};
+}
+const meterData=new Float32Array(256);
+setInterval(()=>{
+ const now=engine.context?.currentTime??0;tx.clearRect(0,0,1000,250);tx.font="13px monospace";tx.fillStyle="#d8c49b";tx.fillText("NOW",490,13);
+ for(let id=0;id<9;id++){const y=20+id*25;tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
+ for(const v of engine.voices.filter(v=>v.pad===id)){const a=Math.max(44,520+(v.start-now)*24),b=Math.min(994,520+(v.end-now)*24);if(b>a){tx.fillStyle=v.start<=now?"#eab044":"#725526";tx.fillRect(a,y+3,b-a,16);}}
+ const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
+ const el=document.querySelector('[data-pad="'+id+'"] .pad-state');if(el&&pads[id].buffer)el.textContent=modeOf(pads[id]);
+ }tx.fillStyle="#ffe2a0";tx.fillRect(520,18,2,225);
+},80);
