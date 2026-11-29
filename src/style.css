@@ -1770,3 +1770,16 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine .global-actions-dialog[open] {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .machine .global-actions-dialog button {min-height:40px;}
 .machine .global-actions-dialog::backdrop {background:#0009;}
+
+/* Amber 18 */
+.machine:before,.machine:after {display:none;}
+.machine > .console-mixer {border-radius:12px;overflow:hidden;}
+.machine > .console-mixer .mix-channel:first-child {border-radius:12px 4px 4px 12px;}
+.machine > .console-mixer .mix-channel:last-child {border-radius:4px 12px 12px 4px;}
+.machine > .pad-bed .sample-name {font-size:21px;line-height:24px;font-weight:600;}
+.machine > .pad-bed .pad-footer {display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;font-size:11px;line-height:14px;white-space:nowrap;}
+.machine > .pad-bed .pad-type {color:#eab044;text-align:left;}
+.machine > .pad-bed .pad-footer .pad-state {font-size:11px;text-align:right;margin:0;}
+.machine > .performance-view {border:5px solid #27251e;border-radius:12px;background:linear-gradient(120deg,#383830,#151613 55%,#383830);box-shadow:inset 0 2px 3px #9e998a,0 6px 8px #0009;padding:8px;}
+.machine > .performance-view b {display:block;background:#11130e;border-radius:5px 5px 0 0;padding:4px 8px;}
+.machine > .performance-view canvas {background:#11130e;border-radius:0 0 5px 5px;height:210px;}
