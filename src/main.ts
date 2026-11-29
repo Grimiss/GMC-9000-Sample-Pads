@@ -575,7 +575,7 @@ function drawPadPreview(el: HTMLElement, p: Pad, position?: number) {
     ctx.lineTo(x + .5, 32+h);
   }
   ctx.stroke();
-  ctx.fillStyle = "#0008";
+  ctx.fillStyle = "transparent";
   ctx.fillRect(0,0,p.start*220,64);
   ctx.fillRect(p.end*220,0,(1-p.end)*220,64);
   if (position !== undefined) {
@@ -1093,4 +1093,4 @@ const modeReadout=document.createElement("span");modeReadout.className="console-
 setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)+(modeOf(p)==="CYCLE"?" · PLAY "+p.play+" / REST "+p.rest:"");},150);
 
 /* Amber 12: integrate screen controls into the bezel. */
-lcd.append(toolsBar);
+lcd.querySelector(".lcd")!.append(toolsBar);
