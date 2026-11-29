@@ -82,6 +82,7 @@ function render() {
   $("#f1").classList.toggle("active", p.reverse);
   $("#undo").toggleAttribute("disabled", !history.length);
   $("#redo").toggleAttribute("disabled", !future.length);
+  for (const [id,value] of [["tune",p.pitch??0],["attack",p.fadeIn??0],["release",p.fadeOut??0]] as const) { $<HTMLInputElement>("#"+id).value=String(value); updateKnob(id); }
   drawWave();
 }
 function updateKnob(id: string) {
@@ -102,7 +103,7 @@ function updateKnob(id: string) {
           ? `${Number(input.value).toFixed(2)}×`
           : id === "start" || id === "end"
             ? `${Math.round(Number(input.value) * 100)}%`
-            : "";
+            : Number(input.value).toFixed(2);
 }
 function drawWave() {
   const canvas = $<HTMLCanvasElement>("#waveform"),
@@ -170,6 +171,7 @@ $("#file").onchange = () =>
       const id = (selected + i) % 9;
       if (!/\.wav$/i.test(files[i].name))
         throw new Error("Please choose a WAV file");
+      if (pads[id].buffer && !confirm(`Replace audio on pad ${id+1}?`)) continue;
       await engine.import(files[i], id);
     }
     await ready();
@@ -793,6 +795,7 @@ $("#rec").onclick = () =>
       await ready();
       await stopTransport();
       recordPad = selected;
+      if (pads[recordPad].buffer && !overdubSource && !confirm("Replace selected pad audio?")) return;
       if (!audioInput.source)
         await audioInput.connect($<HTMLSelectElement>("#audio-input").value);
       await audioInput.start();
@@ -964,3 +967,26 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       );
   });
 }
+
+for (const [id,key] of [["tune","pitch"],["attack","fadeIn"],["release","fadeOut"]] as const) {
+  $("#"+id).onpointerdown=()=>checkpoint();
+  $("#"+id).oninput=()=>{pads[selected][key]=Number($<HTMLInputElement>("#"+id).value);engine.changed(selected);updateKnob(id);};
+}
+for (const [id,key] of [["cutoff","filter"],["resonance","resonance"],["delay-time","delayTime"],["delay-feedback","delayFeedback"]] as const) {
+  $("#"+id).oninput=()=>{studio.fx[key]=Number($<HTMLInputElement>("#"+id).value);if(key==="filter")studio.fx.filterBypass=false;engine.setFX(studio.fx);updateKnob(id);};
+  updateKnob(id);
+}
+$("#front-record").onclick=()=>$("#rec").click();
+$("#front-import").onclick=()=>$("#load").click();
+$("#front-resample").onclick=()=>$("#quick-resample").click();
+$("#front-export").onclick=()=>$("#v2-export-pad").click();
+$("#normalise").onclick=()=>safely(async()=>{
+ const p=pads[selected], b=p.buffer;if(!b)return message("NO SAMPLE");
+ let peak=0;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c))peak=Math.max(peak,Math.abs(v));
+ if(!peak)return message("SILENT SAMPLE");
+ await ready();checkpoint();const out=engine.context!.createBuffer(b.numberOfChannels,b.length,b.sampleRate);
+ for(let c=0;c<b.numberOfChannels;c++){const a=b.getChannelData(c),d=out.getChannelData(c);for(let i=0;i<a.length;i++)d[i]=a[i]*.99/peak;}
+ p.buffer=out;engine.changed(selected);render();message("NORMALISED · UNDO AVAILABLE");
+});
+$("#silence").onclick=()=>{const p=pads[selected],b=p.buffer;if(!b)return message("NO SAMPLE");let a=b.length,z=-1;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)if(Math.abs(d[i])>.003){a=Math.min(a,i);z=Math.max(z,i);}}if(z<=a)return message("NO AUDIBLE REGION");checkpoint();p.start=a/b.length;p.end=(z+1)/b.length;engine.changed(selected);render();message("SILENCE TRIMMED · UNDO AVAILABLE");};
+$("#chop").onclick=()=>{const p=pads[selected];if(!p.buffer)return message("NO SAMPLE");const empty=pads.filter(x=>!x.buffer);if(!empty.length)return message("CLEAR EMPTY DESTINATION PADS FIRST");const n=Math.min(4,empty.length);checkpoint();for(let i=0;i<n;i++){const dest=empty[i];Object.assign(dest,{...p,id:dest.id,name:p.name+" "+(i+1),start:p.start+(p.end-p.start)*i/n,end:p.start+(p.end-p.start)*(i+1)/n,armed:false});engine.changed(dest.id);}render();message("CHOPPED TO "+n+" EMPTY PADS");};
