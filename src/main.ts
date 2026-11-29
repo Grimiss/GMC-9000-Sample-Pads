@@ -109,17 +109,17 @@ function drawWave() {
     ctx = canvas.getContext("2d")!;
   ctx.clearRect(0, 0, 780, 66);
   const p = pads[selected];
-  ctx.fillStyle = "#69efb5";
+  ctx.fillStyle = "#f4c65e";
   if (!p.buffer) {
     ctx.font = "20px monospace";
     ctx.fillText("LOAD WAV → READY TO SAMPLE", 45, 41);
     return;
   }
   const data = p.buffer.getChannelData(0);
-  ctx.fillStyle = "#123c29";
+  ctx.fillStyle = "#49320e";
   ctx.fillRect(0, 0, 780 * p.start, 66);
   ctx.fillRect(780 * p.end, 0, 780 * (1 - p.end), 66);
-  ctx.strokeStyle = "#79efba";
+  ctx.strokeStyle = "#ffc65a";
   ctx.beginPath();
   for (let x = 0; x < 780; x++) {
     let peak = 0;
