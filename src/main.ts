@@ -1057,27 +1057,27 @@ for(let id=0;id<9;id++){
 }
 const meterData=new Float32Array(256);
 setInterval(()=>{
- const now=engine.context?.currentTime??0;tx.clearRect(0,0,1000,250);tx.font="13px monospace";tx.fillStyle="#d8c49b";tx.fillText("NOW",490,13);
- for(let id=0;id<9;id++){const y=20+id*25;tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
- for(const v of engine.voices.filter(v=>v.pad===id)){
- const ping=!!pads[id].pingPong&&!seqMode&&v.owner!=="step16";
- const rate=v.source.playbackRate.value;
- const pass=v.source.loop?(v.source.loopEnd-v.source.loopStart)/rate/(ping?2:1):(v.end-v.start)/(ping?2:1);
- if(!(pass>0&&Number.isFinite(pass)))continue;
- const left=now+(44-520)/24,right=now+(994-520)/24;
- const first=Math.max(0,Math.floor((left-v.start)/pass));
- for(let k=first;k<first+300;k++){const start=v.start+k*pass,end=Math.min(v.end,start+pass);if(start>=right||start>=v.end)break;
- const x=520+(start-now)*24,z=520+(end-now)*24,a=Math.max(44,x),b=Math.min(994,z);if(b<=a)continue;
- tx.save();tx.beginPath();tx.rect(44,y,950,22);tx.clip();
- tx.fillStyle=start<=now?"#eab044":"#725526";tx.fillRect(a,y+3,Math.max(1,b-a-1),16);
- tx.strokeStyle="#201b10";tx.beginPath();tx.moveTo(x,y+2);tx.lineTo(x,y+20);tx.moveTo(z,y+2);tx.lineTo(z,y+20);tx.stroke();
- if(ping&&z-x>12){tx.strokeStyle="#fff0ba";tx.beginPath();tx.moveTo(x+2,k%2?y+5:y+17);tx.lineTo(z-2,k%2?y+17:y+5);tx.stroke();}
- tx.restore();
+ const now=engine.context?.currentTime??0;tx.clearRect(0,0,1000,250);tx.font="13px monospace";tx.fillStyle="#d8c49b";tx.fillText("START",48,13);tx.fillText("PLAYHEAD",475,13);tx.fillText("END",960,13);
+ for(let id=0;id<9;id++){
+ const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
+ if(p.buffer){
+ const x=48,z=990,w=z-x;
+ const position=engine.playbackPosition(id);
+ const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
+ tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
+ tx.strokeStyle="#eab044";tx.lineWidth=2;tx.strokeRect(x,y+3,w,16);
+ tx.fillStyle="#eab044";tx.fillRect(x,y+1,3,20);tx.fillRect(z-3,y+1,3,20);
+ if(position!==undefined){
+ const ping=!!p.pingPong&&!seqMode&&v?.owner!=="step16";
+ const pos=p.reverse&&!ping?1-position:position;
+ const head=x+Math.max(0,Math.min(1,pos))*w;
+ tx.fillStyle="#c69a43";tx.fillRect(x+3,y+5,Math.max(0,head-x-3),12);
+ tx.fillStyle="#fff0ba";tx.fillRect(head-2,y+1,4,20);
  }
-}
+ }
  const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
  const el=document.querySelector('[data-pad="'+id+'"] .pad-state');
- }tx.fillStyle="#ffe2a0";tx.fillRect(520,18,2,225);
+ }
 },80);
 
 /* Amber 10: contextual sample actions and compact performance navigation. */
