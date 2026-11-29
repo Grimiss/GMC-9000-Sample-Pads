@@ -321,6 +321,7 @@ $("#f3").onclick = () => {
 $("#f4").onclick = () => $<HTMLInputElement>("#sr").focus();
 $("#f5").onclick = () => $<HTMLInputElement>("#delay").focus();
 async function playTransport() {
+  if(seqMode){await startSteps();return;}
   if (v2UI?.song.playing) {
     if (v2UI.song.paused) await v2UI.song.pause();
     return;
@@ -328,6 +329,7 @@ async function playTransport() {
   await midiEditor!.play();
 }
 async function pauseTransport() {
+  if(seqMode){await toggleStepPause();return;}
   if (v2UI?.song.playing) {
     await v2UI.song.pause();
     return;
@@ -336,6 +338,7 @@ async function pauseTransport() {
   else await midiEditor!.pause();
 }
 async function stopTransport() {
+  seqRunning=false;seqPaused=false;
   if (v2UI?.song.playing || v2UI?.song.pending) await v2UI.song.stop();
   else await midiEditor!.stop();
 }
@@ -1106,3 +1109,35 @@ for(const label of ["ONE SHOT","LOOP","PING PONG","REVERSE"]){
 }
 setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",!!p.pingPong,p.reverse][i]));},100);
 
+
+/* Amber 21: dual performance and independent step sequencer */
+let seqMode=false,seqRunning=false,seqPaused=false;
+const lanes=Array.from({length:9},()=>({steps:Array<boolean>(16).fill(false),rnd:false,chance:100,length:16,division:1,next:0,index:0,marks:[] as {time:number,step:number}[]}));
+const seqHeader=document.createElement("div");seqHeader.className="seq-header";
+seqHeader.innerHTML='<button>PERFORMANCE</button><button>SEQ-16</button><span class="seq-controls"><button>PLAY</button><button>STOP</button><label>BPM <input type="number" min="20" max="300" value="90"></label></span>';
+timeline.prepend(seqHeader);
+const [perfButton,seqButton,seqPlay,seqStop]=Array.from(seqHeader.querySelectorAll("button"));
+const seqControls=seqHeader.querySelector<HTMLElement>(".seq-controls")!;
+const bpmInput=seqHeader.querySelector("input")!;
+const seqGrid=document.createElement("div");seqGrid.className="seq-grid";timeline.append(seqGrid);
+const laneButtons:HTMLButtonElement[][]=[];
+for(let id=0;id<9;id++){
+ const lane=lanes[id],row=document.createElement("div");row.className="seq-row";seqGrid.append(row);
+ const number=document.createElement("button");number.textContent=String(id+1).padStart(2,"0");row.append(number);
+ number.onclick=()=>{const n=prompt("Sequence length (1–16)",String(lane.length));if(n===null)return;lane.length=Math.max(1,Math.min(16,Math.round(Number(n)||16)));const d=prompt("Clock speed: 0.5, 1 or 2",String(lane.division));if(d!==null&&[.5,1,2].includes(Number(d)))lane.division=Number(d);lane.index%=lane.length;};
+ const buttons:HTMLButtonElement[]=[];laneButtons.push(buttons);
+ for(let j=0;j<16;j++){const b=document.createElement("button");b.className="seq-step";b.title="Pad "+(id+1)+" step "+(j+1);b.onclick=()=>{lane.steps[j]=!lane.steps[j];b.classList.toggle("on",lane.steps[j]);};row.append(b);buttons.push(b);}
+ const rnd=document.createElement("button");rnd.textContent="RND";rnd.onclick=()=>{lane.rnd=!lane.rnd;rnd.classList.toggle("lit",lane.rnd);};row.append(rnd);
+ const dial=document.createElement("label");dial.className="seq-chance";dial.innerHTML='<span class="seq-knob"><i></i><input aria-label="Chance" type="range" min="0" max="100" value="100"></span><output>100%</output>';row.append(dial);
+ const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");};dial.style.setProperty("--angle","135deg");
+}
+function showSeq(){seqGrid.hidden=!seqMode;seqControls.hidden=!seqMode;tc.hidden=seqMode;timeline.querySelector("b")!.hidden=seqMode;perfButton.classList.toggle("lit",!seqMode);seqButton.classList.toggle("lit",seqMode);}
+async function switchSeq(value:boolean){if(value===seqMode)return;await stopTransport();seqMode=value;showSeq();}
+perfButton.onclick=()=>safely(()=>switchSeq(false));seqButton.onclick=()=>safely(()=>switchSeq(true));
+async function startSteps(){if(seqRunning)return;await ready();if(seqPaused){await engine.context.resume();seqPaused=false;seqRunning=true;return;}await engine.stop();await engine.context.resume();const now=engine.context.currentTime+.06;for(const lane of lanes){lane.next=now;lane.index=0;lane.marks=[];}seqRunning=true;}
+async function toggleStepPause(){if(seqPaused){await startSteps();return;}if(seqRunning){seqRunning=false;seqPaused=true;await engine.context.suspend();}}
+seqPlay.onclick=()=>safely(()=>seqRunning?toggleStepPause():startSteps());seqStop.onclick=()=>safely(async()=>{seqRunning=false;seqPaused=false;await engine.stop();});
+setInterval(()=>{seqPlay.textContent=seqRunning?"PAUSE":"PLAY";if(!seqMode||!engine.context)return;const now=engine.context.currentTime;
+ lanes.forEach((lane,id)=>{if(seqRunning){const interval=15/Math.max(20,Math.min(300,Number(bpmInput.value)||90))/lane.division;if(lane.next<now-.2)lane.next=now+.01;while(lane.next<now+.1){const j=lane.index%lane.length;lane.marks.push({time:lane.next,step:j});if(lane.steps[j]&&(!lane.rnd||Math.random()*100<lane.chance))engine.scheduledTrigger(id,lane.next,1,"step16");lane.index=(j+1)%lane.length;lane.next+=interval;}}while(lane.marks.length>1&&lane.marks[1].time<=now)lane.marks.shift();const active=(seqRunning||seqPaused)&&lane.marks[0]?.time<=now?lane.marks[0].step:-1;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.classList.toggle("outside",j>=lane.length);});});
+},25);
+showSeq();
