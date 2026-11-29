@@ -34,6 +34,7 @@ export class Sampler {
   timer = 0;
   seqEnabled = true;
   stepMode = false;
+  private pingCache = new WeakMap<AudioBuffer, {key:string,buffer:AudioBuffer}>();
   stepDuration(id: number) { const p=pads[id]; if(!p.buffer)return 0; const b=p.buffer; const processed=!!(p.pitch || (p.stretch??1)!==1 || p.fadeIn || p.fadeOut || p.crossfade); const length=processed?Math.max(1,Math.round(Math.max(1,Math.floor((p.end-p.start)*b.length))*(p.stretch??1)))/b.sampleRate:(p.end-p.start)*b.duration; return Math.max(.001,length/(p.speed*2**(studio.fx.pitch/12))); }
 
   output!: GainNode;
@@ -266,11 +267,13 @@ export class Sampler {
       const base=prepared ?? p.buffer;
       const a=prepared?0:Math.floor(p.start*base.length);
       const n=prepared?base.length:Math.max(1,Math.floor(p.end*base.length)-a);
-      const out=c.createBuffer(base.numberOfChannels,n*2,base.sampleRate);
+      const key=a+":"+n; const cached=this.pingCache.get(base); const out=cached?.key===key?cached.buffer:c.createBuffer(base.numberOfChannels,n*2,base.sampleRate);
+      if(cached?.key!==key){
       for(let ch=0;ch<base.numberOfChannels;ch++){
         const d=base.getChannelData(ch),o=out.getChannelData(ch);
         for(let j=0;j<n;j++){o[j]=d[a+j];o[n+j]=d[a+n-1-j];}
       }
+      this.pingCache.set(base,{key,buffer:out});}
       prepared=out;
     }
     source.buffer =
@@ -425,14 +428,14 @@ export class Sampler {
     return r;
   }
   schedule() {
-    if (this.status !== "playing") return;
+    if (this.status !== "playing" || this.stepMode) return;
     const now = this.context.currentTime;
     for (const p of pads) {
       if (!this.seqEnabled || !p.buffer || !p.armed || modeOf(p) === "ONE SHOT")
         continue;
       const origin = this.origins.get(p.id);
       if (origin === undefined) continue;
-      const d = regionDuration(p, p.buffer.duration);
+      const d = this.stepDuration(p.id)*(p.pingPong?2:1);
       if (modeOf(p) === "LOOP") {
         if (
           !this.voices.some(
@@ -476,19 +479,21 @@ export class Sampler {
       this.next.set(p.id, n);
     }
   }
+  playbackPosition(id:number) { if(!this.context)return undefined; const now=this.context.currentTime; const v=this.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0]; if(!v)return undefined; const rate=v.source.playbackRate.value; const d=(v.source.loop?v.source.loopEnd-v.source.loopStart:(v.end-v.start)*rate)/rate; if(!(d>0))return undefined; const x=((now-v.start)%d)/d; return pads[id].pingPong&&!this.stepMode&&v.owner!=="step16"?(x<.5?x*2:2-x*2):x; }
   phase(id: number) {
     const p = pads[id],
       o = this.origins.get(id);
     if (!p.buffer || o === undefined || this.status === "stopped") return null;
     const phase = phaseAt(
       this.context.currentTime - o,
-      regionDuration(p, p.buffer.duration),
+      this.stepDuration(id)*(p.pingPong?2:1),
       modeOf(p) === "LOOP" ? 1 : p.play,
       modeOf(p) === "LOOP" ? 0 : p.rest,
     );
     const cycle = Math.floor(phase.interval / (p.play + p.rest));
     if (modeOf(p) === "CYCLE" && this.decisions.get(`${id}/${cycle}`) === false)
       phase.audible = false;
+    if(p.pingPong)phase.position=phase.position<.5?phase.position*2:2-phase.position*2;
     return phase;
   }
   clearTails() {
