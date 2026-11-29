@@ -183,7 +183,18 @@ document.querySelectorAll<HTMLElement>("[data-trigger]").forEach(
   (el) =>
     (el.onclick = (e) =>
       safely(async () => {
-        select(Number(el.dataset.trigger));
+        const id = Number(el.dataset.trigger);
+        select(id);
+        if (recordBusy) return;
+        if (audioInput.recording) {
+          if (recordPad === id) await finishRecording();
+          else message("FINISH RECORDING ON PAD " + (recordPad + 1));
+          return;
+        }
+        if (!pads[id].buffer && !midiEditor?.timeline.armed) {
+          $("#rec").click();
+          return;
+        }
         await ready();
         if (midiEditor?.timeline.armed) {
           if ((e as MouseEvent).detail === 0) {
@@ -577,13 +588,15 @@ setInterval(() => {
     const id = Number(el.dataset.pad),
       p = pads[id],
       phase = engine.phase(id);
+    el.classList.toggle("empty", !p.buffer);
+    el.classList.toggle("capturing", audioInput.recording && recordPad === id);
     drawPadPreview(el, p, phase?.audible && engine.status === "playing" ? phase.position : undefined);
     el.classList.toggle(
       "playing",
       !!phase?.audible && p.armed && engine.status === "playing",
     );
     el.querySelector(".pad-state")!.textContent = !p.buffer
-      ? "NO SAMPLE"
+      ? (audioInput.recording && recordPad === id ? "RECORDING · TAP TO FINISH" : "TAP TO RECORD")
       : !p.armed
         ? `${p.buffer.duration.toFixed(2)} SEC · READY`
         : engine.status === "paused"
@@ -793,8 +806,8 @@ $("#rec").onclick = () =>
     recordBusy = true;
     try {
       await ready();
-      await stopTransport();
       recordPad = selected;
+      await stopTransport();
       if (pads[recordPad].buffer && !overdubSource && !confirm("Replace selected pad audio?")) return;
       if (!audioInput.source)
         await audioInput.connect($<HTMLSelectElement>("#audio-input").value);
@@ -990,3 +1003,13 @@ $("#normalise").onclick=()=>safely(async()=>{
 });
 $("#silence").onclick=()=>{const p=pads[selected],b=p.buffer;if(!b)return message("NO SAMPLE");let a=b.length,z=-1;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)if(Math.abs(d[i])>.003){a=Math.min(a,i);z=Math.max(z,i);}}if(z<=a)return message("NO AUDIBLE REGION");checkpoint();p.start=a/b.length;p.end=(z+1)/b.length;engine.changed(selected);render();message("SILENCE TRIMMED · UNDO AVAILABLE");};
 $("#chop").onclick=()=>{const p=pads[selected];if(!p.buffer)return message("NO SAMPLE");const empty=pads.filter(x=>!x.buffer);if(!empty.length)return message("CLEAR EMPTY DESTINATION PADS FIRST");const n=Math.min(4,empty.length);checkpoint();for(let i=0;i<n;i++){const dest=empty[i];Object.assign(dest,{...p,id:dest.id,name:p.name+" "+(i+1),start:p.start+(p.end-p.start)*i/n,end:p.start+(p.end-p.start)*(i+1)/n,armed:false});engine.changed(dest.id);}render();message("CHOPPED TO "+n+" EMPTY PADS");};
+
+$("#clear").addEventListener("click",()=>{},false);
+const cyclePanel = $(".lcd-counts");
+const cycleButton = document.createElement("button");
+cycleButton.textContent = "CYCLE SETTINGS";
+cycleButton.onclick = () => { cyclePanel.classList.toggle("expanded"); };
+cyclePanel.before(cycleButton);
+cycleButton.className = "cycle-toggle";
+const stopLabel = $("#stop").closest("label")!;
+stopLabel.firstChild!.textContent = "STOP ALL";
