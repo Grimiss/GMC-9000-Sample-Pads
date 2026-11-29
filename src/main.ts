@@ -1094,3 +1094,5 @@ setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)+(modeO
 
 /* Amber 12: integrate screen controls into the bezel. */
 lcd.querySelector(".lcd")!.append(toolsBar);
+
+$("#stop").textContent="STOP ALL";
