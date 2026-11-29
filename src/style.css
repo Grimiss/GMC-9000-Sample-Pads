@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 09'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 10'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1634,3 +1634,26 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine #sample-editor-dialog .effects {display:flex;flex-direction:row;}
 .machine #sample-editor-dialog .mode-controls {display:grid;}
 .machine #sample-editor-dialog .wave-area {touch-action:none;}
+
+/* Amber 10 */
+.machine > .utility,.machine > .midi-controls,.machine > .v2-controls,.machine > .data-section,.machine > .cursor {display:none!important;}
+.machine > .pad-bed {width:470px;height:420px;grid-template-columns:repeat(3,132px);grid-template-rows:repeat(3,132px);gap:7px;}
+.machine > .console-mixer {height:420px;}
+.mix-fader input,.mix-fader meter {height:190px;}
+.performance-nav {position:absolute;left:1326px;top:680px;width:186px;display:grid;gap:6px;z-index:5;}
+.performance-nav button {min-height:28px;}
+.global-actions {position:relative;background:#252623;color:#e5d6b7;font-size:12px;padding:5px;}
+.global-actions[open] {position:absolute;bottom:0;right:0;width:180px;display:grid;box-shadow:0 0 0 2px #777;}
+.global-actions button {width:100%;}
+.machine #sample-editor-dialog .sample-modes {grid-column:1/-1;display:flex;gap:8px;min-height:0;}
+.sample-modes button {flex:1;min-height:36px;}
+.machine #sample-editor-dialog .crossfade-setting {min-height:0;grid-column:1/-1;}
+.crossfade-setting[hidden] {display:none!important;}
+.machine #sample-editor-dialog .sample-actions {grid-column:1/-1;min-height:0;background:#171815;padding:12px;}
+.sample-action-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:12px;}
+.sample-action-grid button {min-height:34px;}
+.machine #sample-editor-dialog .mode-controls,.machine #sample-editor-dialog .front-envelope,.machine #sample-editor-dialog .effects,.machine #sample-editor-dialog .front-filter,.machine #sample-editor-dialog .lcd-case .function-keys,.machine #sample-editor-dialog .lcd-case #loop,.machine #sample-editor-dialog .lcd-case .cycle-toggle {display:none;}
+.machine #sample-editor-dialog .lcd-case .lcd-counts:not(.expanded) {display:none;}
+.machine #sample-editor-dialog .lcd-case .lcd-counts.expanded {display:flex;}
+.machine #sample-editor-dialog .sample-edit label:has(#start),.machine #sample-editor-dialog .sample-edit label:has(#end) {display:none;}
+.machine #sample-editor-dialog #waveform {touch-action:none;cursor:ew-resize;}
