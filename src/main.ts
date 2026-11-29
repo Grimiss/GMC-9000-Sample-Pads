@@ -1065,14 +1065,14 @@ setInterval(()=>{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
- tx.strokeStyle="#eab044";tx.lineWidth=2;tx.strokeRect(x,y+3,w,16);
- tx.fillStyle="#eab044";tx.fillRect(x,y+1,3,20);tx.fillRect(z-3,y+1,3,20);
+ tx.strokeStyle="#a17c3d";tx.lineWidth=0.75;tx.strokeRect(x,y+3,w,16);
+ tx.fillStyle="#c59a50";tx.fillRect(x,y+2,1,18);tx.fillRect(z-1,y+2,1,18);
  if(position!==undefined){
  const ping=!!p.pingPong&&!seqMode&&v?.owner!=="step16";
  const pos=p.reverse&&!ping?1-position:position;
  const head=x+Math.max(0,Math.min(1,pos))*w;
  tx.fillStyle="#c69a43";tx.fillRect(x+3,y+5,Math.max(0,head-x-3),12);
- tx.fillStyle="#fff0ba";tx.fillRect(head-2,y+1,4,20);
+ tx.fillStyle="#fff0ba";tx.fillRect(head-1,y+2,2,18);
  }
  }
  const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
