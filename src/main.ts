@@ -137,11 +137,11 @@ function drawWave() {
   ctx.fillRect(780 * (p.reverse?1-p.end:p.start), 0, 2, 66);
   ctx.fillRect(780 * (p.reverse?1-p.start:p.end) - 2, 0, 2, 66);
   const dur=p.buffer.duration; const a=780*(p.reverse?1-p.end:p.start),b=780*(p.reverse?1-p.start:p.end); ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
-  const phase = engine.phase(selected);
-  if (phase?.audible) {
+  const position = engine.playbackPosition(selected);
+  if (position !== undefined) {
     ctx.fillStyle = "#fff6cb";
     ctx.fillRect(
-      ((p.reverse?1-p.end:p.start) + phase.position * (p.end - p.start)) * 780,
+      ((p.reverse?1-p.end:p.start) + position * (p.end - p.start)) * 780,
       0,
       2,
       66,
@@ -595,10 +595,10 @@ setInterval(() => {
       phase = engine.phase(id);
     el.classList.toggle("empty", !p.buffer);
     el.classList.toggle("capturing", audioInput.recording && recordPad === id);
-    drawPadPreview(el, p, phase?.audible && engine.status === "playing" ? phase.position : undefined);
+    drawPadPreview(el, p, engine.playbackPosition(id));
     el.classList.toggle(
       "playing",
-      !!phase?.audible && p.armed && engine.status === "playing",
+      engine.playbackPosition(id)!==undefined && engine.context?.state==="running",
     );
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
     const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
@@ -1059,7 +1059,22 @@ const meterData=new Float32Array(256);
 setInterval(()=>{
  const now=engine.context?.currentTime??0;tx.clearRect(0,0,1000,250);tx.font="13px monospace";tx.fillStyle="#d8c49b";tx.fillText("NOW",490,13);
  for(let id=0;id<9;id++){const y=20+id*25;tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
- for(const v of engine.voices.filter(v=>v.pad===id)){const a=Math.max(44,520+(v.start-now)*24),b=Math.min(994,520+(v.end-now)*24);if(b>a){tx.fillStyle=v.start<=now?"#eab044":"#725526";tx.fillRect(a,y+3,b-a,16);}}
+ for(const v of engine.voices.filter(v=>v.pad===id)){
+ const ping=!!pads[id].pingPong&&!seqMode&&v.owner!=="step16";
+ const rate=v.source.playbackRate.value;
+ const pass=v.source.loop?(v.source.loopEnd-v.source.loopStart)/rate/(ping?2:1):(v.end-v.start)/(ping?2:1);
+ if(!(pass>0&&Number.isFinite(pass)))continue;
+ const left=now+(44-520)/24,right=now+(994-520)/24;
+ const first=Math.max(0,Math.floor((left-v.start)/pass));
+ for(let k=first;k<first+300;k++){const start=v.start+k*pass,end=Math.min(v.end,start+pass);if(start>=right||start>=v.end)break;
+ const x=520+(start-now)*24,z=520+(end-now)*24,a=Math.max(44,x),b=Math.min(994,z);if(b<=a)continue;
+ tx.save();tx.beginPath();tx.rect(44,y,950,22);tx.clip();
+ tx.fillStyle=start<=now?"#eab044":"#725526";tx.fillRect(a,y+3,Math.max(1,b-a-1),16);
+ tx.strokeStyle="#201b10";tx.beginPath();tx.moveTo(x,y+2);tx.lineTo(x,y+20);tx.moveTo(z,y+2);tx.lineTo(z,y+20);tx.stroke();
+ if(ping&&z-x>12){tx.strokeStyle="#fff0ba";tx.beginPath();tx.moveTo(x+2,k%2?y+5:y+17);tx.lineTo(z-2,k%2?y+17:y+5);tx.stroke();}
+ tx.restore();
+ }
+}
  const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
  const el=document.querySelector('[data-pad="'+id+'"] .pad-state');
  }tx.fillStyle="#ffe2a0";tx.fillRect(520,18,2,225);
@@ -1106,7 +1121,7 @@ $("#stop").textContent="STOP ALL";
 const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";machine.append(playbackPanel);
 for(const label of ["ONE SHOT","LOOP","PING PONG","REVERSE"]){
  const b=document.createElement("button");b.textContent=label;playbackPanel.append(b);
- b.onclick=()=>{if(seqMode&&label!=="REVERSE")return;checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong)p.reverse=false;engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
+ b.onclick=()=>{if(seqMode&&label!=="REVERSE")return;checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong){p.reverse=false;p.mode="LOOP";p.loop=true;}engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
 }
 setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[seqMode||modeOf(p)==="ONE SHOT",!seqMode&&modeOf(p)==="LOOP",!seqMode&&!!p.pingPong,p.reverse][i]));},100);
 
