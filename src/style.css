@@ -1817,3 +1817,39 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine > .performance-view .seq-row .seq-step.on{background:#d4a044!important;}
 .machine > .performance-view .seq-row .seq-step.current{outline:none;}
 .seq-step.current:after{content:"";position:absolute;top:0;bottom:0;left:var(--progress,0%);width:2px;background:#fff0ba;pointer-events:none;}
+
+/* Amber 23 — recessed chassis apertures, not floating keycaps.
+   Outer highlight is on the lower lip; upper lip is in shadow. */
+.machine :is(.physical-playback,.performance-nav,.transport,.mix-switches,.utility,.mode-controls,.sampling-panel,.function-keys,.cursor,.degradation,.effects,.midi-controls,.v2-controls) button:not(.pad-hit):not(.lcd button):not(dialog button) {
+  border-radius:5px;
+  box-shadow:inset 0 1px 1px #ffffff38,inset 0 -2px 2px #0006,
+    0 0 0 2px #080908,0 -2px 0 3px #111210,
+    0 2px 1px 3px #66686270,0 0 0 4px #343632!important;
+  transition:transform 60ms,box-shadow 60ms;
+}
+.machine :is(.physical-playback,.performance-nav,.transport,.mix-switches,.utility,.mode-controls,.sampling-panel,.function-keys,.cursor,.degradation,.effects,.midi-controls,.v2-controls) button:not(.pad-hit):not(.lcd button):not(dialog button):active {
+  transform:translateY(1px);
+  box-shadow:inset 0 2px 3px #0009,inset 0 -1px 1px #ffffff20,
+    0 0 0 2px #080908,0 -2px 0 3px #111210,
+    0 2px 1px 3px #66686270,0 0 0 4px #343632!important;
+}
+.machine > .physical-playback {gap:10px;padding-block:5px;padding-inline:4px;}
+.machine > .performance-nav {gap:14px;}
+.machine .mix-switches {gap:8px;}
+.machine .mix-switches button {width:27px;}
+.machine .mix-switches button:not(.pad-hit):not(.lcd button):not(dialog button) {
+  box-shadow:inset 0 1px 1px #ffffff38,inset 0 -1px 2px #0006,
+    0 0 0 1px #080908,0 -1px 0 2px #111210,
+    0 1px 1px 2px #77797080,0 0 0 3px #343632!important;
+}
+.machine > .pad-bed .pad {
+  border-radius:10px;
+  box-shadow:inset 0 1px 2px #ffffff24,inset 0 -2px 3px #0005,
+    0 0 0 1px #090a09,0 -1px 0 2px #10110f,
+    0 1px 1px 2px #77797070,0 0 0 3px #353733;
+}
+.machine > .pad-bed .pad.selected {
+  box-shadow:inset 0 0 0 1px #eab044,inset 0 1px 2px #ffffff24,
+    0 0 0 1px #090a09,0 -1px 0 2px #10110f,
+    0 1px 1px 2px #77797070,0 0 0 3px #353733;
+}
