@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 14'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 15'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1744,3 +1744,8 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine > .transport label:has(#stop) {font-size:0;}
 .machine > .transport #stop {font-size:17px;font-weight:bold;}
 .machine > .transport #stop svg,.machine > .transport #stop i {display:none;}
+
+.machine > .lcd-case {width:1010px;}
+.physical-playback {position:absolute;left:1262px;top:12px;width:248px;height:206px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;padding:12px;box-sizing:border-box;}
+.machine .physical-playback button {font-size:15px;font-weight:bold;white-space:nowrap;}
+.machine .physical-playback button.lit {background:linear-gradient(#38362c,#191a17);color:#ffc044;border:1px solid #b78a38;box-shadow:inset 0 1px 2px #7775;}
