@@ -6,6 +6,7 @@ export interface Pad {
   end: number;
   speed: number;
   reverse: boolean;
+  pingPong?: boolean;
   level: number;
   play: number;
   rest: number;
