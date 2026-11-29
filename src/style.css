@@ -1762,3 +1762,11 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine > .volume .knob:after {content:"";position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 225deg,#d9c8a4 0deg 1.4deg,transparent 1.4deg 27deg);mask-image:conic-gradient(from 225deg,#000 0deg 272deg,transparent 272deg 360deg);border-radius:50%;z-index:0;}
 .machine > .volume .knob:before,.machine > .volume .knob i,.machine > .volume .knob input {z-index:1;}
 .machine > .volume .knob input {z-index:3;}
+
+/* Amber 17 */
+.machine > .pad-bed {justify-content:end;}
+.machine > .physical-playback {padding-inline:0;left:1402px;width:174px;}
+.machine .global-actions-dialog {background:#292a27;color:#e5d6b7;border:1px solid #82765e;border-radius:8px;padding:20px;min-width:220px;}
+.machine .global-actions-dialog[open] {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.machine .global-actions-dialog button {min-height:40px;}
+.machine .global-actions-dialog::backdrop {background:#0009;}
