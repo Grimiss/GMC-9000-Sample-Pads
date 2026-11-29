@@ -1096,3 +1096,10 @@ setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)+(modeO
 lcd.querySelector(".lcd")!.append(toolsBar);
 
 $("#stop").textContent="STOP ALL";
+
+const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";machine.append(playbackPanel);
+for(const label of ["ONE SHOT","LOOP","PING PONG","REVERSE"]){
+ const b=document.createElement("button");b.textContent=label;playbackPanel.append(b);
+ b.onclick=()=>{checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong)p.reverse=false;engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
+}
+setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",!!p.pingPong,p.reverse][i]));},100);
