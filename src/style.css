@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 02'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 03'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1386,3 +1386,48 @@ body::after { content: 'TRACK 8 · AMBER 02'; position: fixed; bottom: 4px; righ
 .machine .cursor i {background:#393a35;border-color:#77705e;}
 .midi-controls,.v2-controls {background:#252624;border:1px solid #575348;border-radius:5px;}
 .v2-controls button,.midi-controls button {background:linear-gradient(#454744,#242624);color:#e7d8b8;border-color:#111;border-radius:4px;box-shadow:inset 0 1px 1px #777,0 2px 2px #000;}
+
+/* Landscape master layout: single nine-pad bank. */
+.machine .brand {left:20px;top:8px;width:1438px;height:76px;gap:26px;}
+.machine .brand > div {font-size:30px;font-style:italic;}
+.machine .brand > div:before {content:"/// ";color:#e9b64d;}
+.machine .brand strong {font-size:55px;}
+.machine .brand > span {font-size:20px;}
+.machine .brand:after {content:"TRACK 8";margin-left:auto;background:#e9b64d;color:#201a10;padding:5px 12px;font-weight:bold;font-size:21px;}
+.lcd-case {left:192px;top:98px;width:690px;height:302px;}
+.lcd {height:238px;}
+.wave-area {height:102px;}
+#waveform {height:96px;}
+.function-keys button {background:linear-gradient(#454744,#20211f);border:1px solid #111;border-radius:4px;font-size:17px;padding:5px 10px;}
+.pad-bed {left:20px;top:414px;width:862px;height:482px;padding:42px 12px 12px;gap:8px;}
+.pad {padding:4px 9px;border-width:3px;border-bottom-width:5px;min-height:0;}
+.pad-heading {padding-top:0;}
+.pad-heading strong {font-size:27px;line-height:28px;}
+.sample-name {font-size:20px;line-height:24px;padding-top:1px;}
+.pad-wave {height:42px;margin-top:2px;}
+.pad-state {font-size:11px;margin:2px 0;}
+.pad-counts {padding-top:2px;gap:4px;}
+.pad-counts button {font-size:17px;line-height:19px;padding:1px 6px;}
+.pad.selected {background:linear-gradient(#ffdb86,#e4a838);}
+.sample-edit {left:896px;top:98px;width:562px;height:148px;padding-top:15px;}
+.sample-edit .knob {width:64px;height:64px;}
+.sample-edit .knob i:after {left:24px;}
+.sample-edit .rotary output {top:92px;}
+.degradation {left:896px;top:260px;width:562px;height:140px;padding-top:10px;}
+.degrade-controls {height:88px;}
+.effects {left:896px;top:414px;width:562px;height:188px;padding:12px;gap:12px;}
+.effects > div,.effects > div + div {width:50%;gap:16px;padding:25px 8px 0;justify-content:center;align-items:center;}
+.effects .fx-label,.effects > div + div .fx-label {left:0;right:0;top:8px;text-align:center;font-size:23px;}
+.effects .knob {width:70px;height:70px;}
+.effects .knob i:after {left:27px;}
+.volume {left:896px;top:616px;width:104px;height:280px;}
+.fader-track,.fader-track:before,.fader-track input {height:200px;}
+.mode-controls {left:20px;top:98px;width:158px;grid-template-columns:1fr;gap:10px;padding:12px;border:1px solid #81765f;border-radius:8px;}
+.mode-controls button {height:51px;}
+.data-section {left:1020px;top:620px;width:183px;}
+.cursor {left:1270px;top:646px;}
+.utility {left:20px;top:912px;width:610px;}
+.transport {left:896px;top:912px;width:562px;}
+.sample-edit,.effects,.volume,.mode-controls {background:#20211f;border-color:#81765f;}
+.sample-edit legend,.effects legend,.pad-bed:before {background:linear-gradient(#f2e5ca,#c5ad84);color:#29251d;border-radius:3px;}
+.machine .sample-edit legend,.machine .effects legend {color:#29251d;}
