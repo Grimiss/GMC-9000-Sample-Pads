@@ -1853,3 +1853,9 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
     0 0 0 1px #090a09,0 -1px 0 2px #10110f,
     0 1px 1px 2px #77797070,0 0 0 3px #353733;
 }
+
+/* Amber 26 — mixer bottom clearance */
+.machine > .console-mixer .mix-channel {padding-top:3px;padding-bottom:10px;gap:3px;}
+.machine > .console-mixer .mix-fader {align-items:flex-start;padding-top:2px;min-height:0;}
+.machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:132px;}
+.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:132px;}
