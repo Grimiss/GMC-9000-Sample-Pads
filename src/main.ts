@@ -1080,8 +1080,8 @@ function refreshMode(){const p=pads[selected],mode=modeOf(p);modesBar.querySelec
 setInterval(()=>{if(editDialog.open)refreshMode();},120);
 const nav=document.createElement("div");nav.className="performance-nav";machine.append(nav);
 for(const [label,id] of [["SEQUENCE","midi-edit"],["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
-const globalMenu=document.createElement("details");globalMenu.className="global-actions";globalMenu.innerHTML="<summary>PROJECT / ADVANCED</summary>";nav.append(globalMenu);
-for(const [label,id] of [["LOAD","project-load"],["SAVE","project-export"],["MIDI REC","midi-rec"],["PLAY","play"],["PAUSE","pause"],["SCENES","quick-scene"],["FX","quick-fx"]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();globalMenu.append(b);}
+const globalMenu=document.createElement("dialog");globalMenu.className="global-actions-dialog";machine.append(globalMenu);const projectButton=document.createElement("button");projectButton.textContent="PROJECT";projectButton.onclick=()=>globalMenu.showModal();nav.append(projectButton);const closeProject=document.createElement("button");closeProject.textContent="CLOSE";closeProject.onclick=()=>globalMenu.close();globalMenu.append(closeProject);
+for(const [label,id] of [["LOAD","project-load"],["SAVE","project-export"],["MIDI REC","midi-rec"],["PLAY","play"],["PAUSE","pause"],["SCENES","quick-scene"],["FX","quick-fx"]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{globalMenu.close();$("#"+id).click();};globalMenu.append(b);}
 
 /* Amber 11: hardware-style mixer controls and pad order. */
 document.querySelectorAll<HTMLElement>(".pad").forEach(el=>{const id=Number(el.dataset.pad);el.style.order=String((2-Math.floor(id/3))*3+id%3);});
