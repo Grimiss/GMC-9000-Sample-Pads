@@ -342,8 +342,8 @@ $("#stop").onclick = () =>
     await stopTransport();
     message("STOP · ALL CYCLES RESET");
   });
-$("#master").oninput = () =>
-  engine.volume(Number($<HTMLInputElement>("#master").value));
+$("#master").oninput = () => { engine.volume(Number($<HTMLInputElement>("#master").value)); updateKnob("master"); };
+updateKnob("master");
 $("#pad-level").oninput = () =>
   engine.level(selected, Number($<HTMLInputElement>("#pad-level").value));
 for (const id of ["sr", "bits"])
@@ -931,7 +931,7 @@ midiEditor = new MidiEditor({
       reverb: reverbAmount,
     })) {
       $<HTMLInputElement>("#" + id).value = String(value);
-      if (id !== "master") updateKnob(id);
+      updateKnob(id);
     }
     $("#delay-on").classList.toggle("lit", delayOn);
     $("#reverb-on").classList.toggle("lit", reverbOn);
