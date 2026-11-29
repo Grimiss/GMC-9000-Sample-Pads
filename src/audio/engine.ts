@@ -15,6 +15,10 @@ interface Voice {
 }
 /** AudioContext time is the sole transport clock. The timer only fills a look-ahead queue. */
 export class Sampler {
+  channels: {gain: GainNode; pan: StereoPannerNode; meter: AnalyserNode; send: GainNode}[] = [];
+  muted = new Set<number>();
+  soloed = new Set<number>();
+  sends = Array(9).fill(0) as number[];
   context!: AudioContext;
   master!: GainNode;
   crusher!: AudioWorkletNode;
@@ -105,6 +109,7 @@ export class Sampler {
     this.limiter.connect(this.output);
     this.output.connect(c.destination);
     Object.assign(this, createEffects(c, this.filter, this.master));
+    this.channels = pads.map(p => { const gain=c.createGain(), pan=c.createStereoPanner(), meter=c.createAnalyser(), send=c.createGain(); gain.gain.value=p.level; pan.pan.value=p.pan??0; meter.fftSize=256; send.gain.value=0; gain.connect(pan); pan.connect(meter); meter.connect(this.crusher); meter.connect(send); send.connect(this.delay); send.connect(this.convolver); return {gain,pan,meter,send}; });
     this.setFX(studio.fx);
     this.degrade(12000, 10);
     this.timer = window.setInterval(() => this.schedule(), 25);
@@ -259,12 +264,13 @@ export class Sampler {
       (p.reverse !== studio.fx.reverse ? this.reversed(p.buffer) : p.buffer);
     source.playbackRate.value = p.speed * 2 ** (studio.fx.pitch / 12);
     const gain = c.createGain();
-    gain.gain.value = p.level * velocity;
+    gain.gain.value = velocity;
     const panner = c.createStereoPanner();
     panner.pan.value = p.pan ?? 0;
     source.connect(gain);
     gain.connect(panner);
-    panner.connect(this.crusher);
+    panner.pan.value = 0;
+    panner.connect(this.channels[id].gain);
     const duration = prepared
       ? prepared.duration
       : (p.end - p.start) * p.buffer.duration;
@@ -276,10 +282,10 @@ export class Sampler {
       total = Math.max(0.001, duration / actualRate - offset),
       edge = Math.min(0.002, total / 4);
     gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(p.level * velocity, when + edge);
+    gain.gain.linearRampToValueAtTime(velocity, when + edge);
     if (!continuous) {
       gain.gain.setValueAtTime(
-        p.level * velocity,
+        velocity,
         when + Math.max(edge, total - edge),
       );
       gain.gain.linearRampToValueAtTime(0, when + total);
@@ -297,7 +303,7 @@ export class Sampler {
       );
     const sf = owner === "seq" ? this.sceneFade.get(id) : undefined;
     if (sf && sf.seconds > 0 && when < sf.at + sf.seconds) {
-      const peak = p.level * velocity;
+      const peak = velocity;
       gain.gain.cancelScheduledValues(when);
       gain.gain.setValueAtTime(
         peak * Math.max(0, (when - sf.at) / sf.seconds),
@@ -544,14 +550,10 @@ export class Sampler {
         0.01,
       );
   }
+  mix(id: number) { const ch=this.channels[id]; if(!ch)return; const t=this.context.currentTime; ch.gain.gain.setTargetAtTime(this.muted.has(id)||(this.soloed.size>0&&!this.soloed.has(id))?0:pads[id].level,t,.01); ch.pan.pan.setTargetAtTime(pads[id].pan??0,t,.01); ch.send.gain.setTargetAtTime(this.sends[id],t,.01); }
   level(id: number, v: number) {
     pads[id].level = v;
-    for (const voice of this.voices.filter((x) => x.pad === id))
-      voice.gain.gain.setTargetAtTime(
-        v * voice.velocity,
-        this.context.currentTime,
-        0.01,
-      );
+    this.mix(id);
   }
   effects(
     kind: "delay" | "reverb",
