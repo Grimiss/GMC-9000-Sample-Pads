@@ -1338,7 +1338,7 @@ body.exporting #v2-panel #song-export-cancel {
 }
 
 /* Track 8 amber preview */
-body::after { content: 'TRACK 8 · AMBER 06'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
+body::after { content: 'TRACK 8 · AMBER 07'; position: fixed; bottom: 4px; right: 8px; color: #d6b36a; font: 10px monospace; pointer-events: none; z-index: 999; }
 
 /* Hardware redesign: preserve existing control geometry and bindings. */
 .machine { color:#e7d8b8; border-radius:12px; border: 5px solid #141414; border-left:22px solid #80502f; border-right:22px solid #80502f; background: repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 4px),linear-gradient(145deg,#343532,#20211f 65%,#292a27); box-shadow:inset 0 2px 2px #777,0 12px 24px #000b; }
@@ -1517,3 +1517,63 @@ box-shadow:inset 0 2px 3px #8b8b80,inset 0 -3px 4px #000,0 14px 26px #000b;}
 .machine .volume .knob i {inset:12px;}
 .machine .volume .knob i:after {left:calc(50% - 2px);width:4px;height:26px;}
 .machine .volume output {position:static;color:#e9dfc9;font-size:15px;}
+
+/* Wide front panel, 1600 x 850, all existing controls retained. */
+.machine {width:1600px;height:850px;border-inline-width:34px;background:
+url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23b0b0b0' surfaceScale='4'%3E%3CfeDistantLight azimuth='220' elevation='35'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") padding-box,linear-gradient(145deg,#191a19,#101110) padding-box,repeating-linear-gradient(90deg,#502b17,#a86a38 3px,#79451f 6px,#c18b51 8px,#75421f 11px) border-box;}
+.machine .brand {left:12px;top:3px;width:1500px;height:72px;gap:28px;}
+.machine .brand strong {font-size:64px;}
+.machine .brand > div {font-size:29px;}
+.machine .brand > span {font-size:19px;}
+.machine .sampling-panel {left:12px;top:88px;width:164px;height:250px;gap:7px;padding:8px;}
+.machine .lcd-case {left:188px;top:88px;width:660px;height:250px;padding:8px 10px;}
+.machine .lcd {height:188px;padding:4px 10px;}
+.machine .lcd-title,.machine .lcd-tabs {display:none;}
+.machine .lcd-inner {border:0;padding:4px;}
+.machine .lcd-name {font-size:21px;}
+.machine .wave-area {height:102px;}
+.machine #waveform {height:96px;}
+.machine .lcd-counts,.machine .lcd-counts input {font-size:19px;}
+.machine .function-keys {height:40px;flex-wrap:nowrap;gap:4px;}
+.machine .function-keys button {font-size:15px;padding:5px 6px;flex:1;white-space:nowrap;}
+.machine .sample-edit {left:860px;top:88px;width:652px;height:112px;padding:28px 8px 4px;display:flex;justify-content:space-around;}
+.machine .sample-edit .knob {width:49px;height:49px;}
+.machine .sample-edit .knob i:after {left:17px;}
+.machine .sample-edit .rotary output {position:static;}
+.machine .front-envelope {left:860px;top:212px;width:320px;height:126px;padding-top:20px;}
+.machine .front-filter {left:1192px;top:212px;width:320px;height:126px;padding-top:20px;}
+.machine fieldset {margin:0;min-width:0;}
+.machine fieldset legend {position:absolute;top:0;left:0;right:0;width:100%;height:25px;padding:3px 10px;text-align:left;}
+.machine .pad-bed {left:12px;top:350px;width:414px;height:402px;padding:30px 8px 8px;grid-template-columns:repeat(3,116px);grid-template-rows:repeat(3,116px);gap:6px;}
+.machine .pad-bed:before {top:0;left:0;right:0;font-size:19px;}
+.machine .pad {width:116px;height:116px;padding:4px;}
+.machine .pad-heading strong {font-size:20px;line-height:21px;}
+.machine .sample-name {font-size:13px;line-height:19px;}
+.machine .pad-wave {height:32px;}
+.machine .pad-state {font-size:8px;}
+.machine .pad-counts button {font-size:11px;padding:1px 2px;line-height:15px;}
+.machine .degradation {left:438px;top:350px;width:450px;height:180px;padding:8px;}
+.machine .degrade-controls {height:120px;gap:12px;align-items:center;}
+.machine .mode-controls {left:438px;top:542px;width:450px;height:210px;padding:20px;gap:12px;}
+.machine .mode-controls button {height:66px;font-size:23px;}
+.machine .effects {left:900px;top:350px;width:612px;height:248px;padding:30px 10px 8px;gap:8px;}
+.machine .effects > div,.machine .effects > div + div {height:50%;padding:20px 10px 4px;gap:24px;}
+.machine .effects .fx-label,.machine .effects > div + div .fx-label {left:10px;right:auto;top:4px;font-size:17px;}
+.machine .effects .knob {width:52px;height:52px;}
+.machine .effects .knob i:after {left:19px;}
+.machine .volume {left:1300px;top:610px;width:212px;height:142px;padding:4px;justify-content:center;}
+.machine .volume .knob {width:94px;height:94px;}
+.machine .volume .rotary {font-size:17px;}
+.machine .utility {left:900px;top:610px;width:388px;height:60px;gap:5px;}
+.machine .utility label {font-size:13px;}
+.machine .utility button {width:48px;height:26px;}
+.machine .transport {left:900px;top:678px;width:388px;height:74px;gap:5px;}
+.machine .transport label {font-size:14px;}
+.machine .transport button {width:76px;height:40px;}
+.machine .midi-controls,.machine .v2-controls {position:absolute;left:12px;right:12px;width:auto;margin:0;padding:3px 8px;min-height:0;display:flex;align-items:center;justify-content:center;gap:8px;}
+.machine .midi-controls {top:760px;height:32px;}
+.machine .v2-controls {top:796px;height:38px;}
+.machine .midi-controls button,.machine .v2-controls button {font-size:15px;padding:4px 10px;min-height:0;height:28px;}
+.machine footer {display:none;}
+.machine .knob {background:conic-gradient(from 225deg,#b3b0a2,#222,#4b4c48,#141514,#b3b0a2);}
+.machine .pad.playing {border-color:#f5b633;box-shadow:0 0 10px #e6a42c;}
