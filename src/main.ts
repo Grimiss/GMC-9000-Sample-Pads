@@ -1128,7 +1128,7 @@ setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAl
 
 /* Amber 21: dual performance and independent step sequencer */
 
-const lanes=Array.from({length:9},()=>({steps:Array<boolean>(16).fill(false),rnd:false,chance:100,length:16,next:0,index:0,marks:[] as {time:number,step:number,duration:number}[]}));
+const lanes=Array.from({length:9},()=>({steps:Array<boolean>(16).fill(false),rnd:false,chance:50,renew:false,length:16,next:0,index:0,marks:[] as {time:number,step:number,duration:number}[]}));
 const seqHeader=document.createElement("div");seqHeader.className="seq-header";
 seqHeader.innerHTML='<button>PERFORMANCE</button><button>SEQ-16</button><span class="seq-controls"><button>PLAY</button><button>STOP</button><span> SAMPLE TIME</span></span>';
 timeline.prepend(seqHeader);
@@ -1137,24 +1137,30 @@ const seqControls=seqHeader.querySelector<HTMLElement>(".seq-controls")!;
 
 const seqGrid=document.createElement("div");seqGrid.className="seq-grid";timeline.append(seqGrid);
 const laneButtons:HTMLButtonElement[][]=[];
+const randomButtons:HTMLButtonElement[]=[];
+function fillLane(id:number,mode:"all"|"clear"|"random"){const lane=lanes[id];lane.steps.forEach((_,j)=>{lane.steps[j]=j<lane.length&&(mode==="all"||(mode==="random"&&Math.random()*100<lane.chance));laneButtons[id][j].classList.toggle("on",lane.steps[j]);});}
+function setRandom(id:number,on:boolean){lanes[id].rnd=on;lanes[id].renew=false;randomButtons[id].classList.toggle("lit",on);}
+
 for(let id=0;id<9;id++){
  const lane=lanes[id],row=document.createElement("div");row.className="seq-row";seqGrid.append(row);
  const number=document.createElement("button");number.textContent=String(id+1).padStart(2,"0");row.append(number);
  number.onclick=()=>{const n=prompt("Sequence length (1–16)",String(lane.length));if(n===null)return;lane.length=Math.max(1,Math.min(16,Math.round(Number(n)||16)));lane.index%=lane.length;};
  const buttons:HTMLButtonElement[]=[];laneButtons.push(buttons);
  for(let j=0;j<16;j++){const b=document.createElement("button");b.className="seq-step";b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
- const rnd=document.createElement("button");rnd.textContent="RND";rnd.onclick=()=>{lane.rnd=!lane.rnd;rnd.classList.toggle("lit",lane.rnd);};row.append(rnd);
- const dial=document.createElement("label");dial.className="seq-chance";dial.innerHTML='<span class="seq-knob"><i></i><input aria-label="Chance" type="range" min="0" max="100" value="100"></span><output>100%</output>';row.append(dial);
- const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");};dial.style.setProperty("--angle","135deg");
+ const all=document.createElement("button");all.textContent="ALL";all.onclick=()=>{setRandom(id,false);fillLane(id,"all");};row.append(all);
+ const rnd=document.createElement("button");rnd.textContent="RND";randomButtons.push(rnd);rnd.onclick=()=>{setRandom(id,!lane.rnd);if(lane.rnd)fillLane(id,"random");};row.append(rnd);
+ const clr=document.createElement("button");clr.textContent="CLR";clr.onclick=()=>{setRandom(id,false);fillLane(id,"clear");};row.append(clr);
+ const dial=document.createElement("label");dial.className="seq-chance";dial.innerHTML='<span class="seq-knob"><i></i><input aria-label="Chance" type="range" min="0" max="100" value="50"></span><output>50%</output>';row.append(dial);
+ const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");};dial.style.setProperty("--angle","0deg");
 }
 function showSeq(){seqGrid.hidden=!seqMode;seqControls.hidden=!seqMode;tc.hidden=seqMode;timeline.querySelector("b")!.hidden=seqMode;perfButton.classList.toggle("lit",!seqMode);seqButton.classList.toggle("lit",seqMode);}
 async function switchSeq(value:boolean){if(value===seqMode)return;await stopTransport();seqMode=value;engine.stepMode=value;showSeq();render();}
 perfButton.onclick=()=>safely(()=>switchSeq(false));seqButton.onclick=()=>safely(()=>switchSeq(true));
-async function startSteps(){if(seqRunning)return;await ready();if(seqPaused){await engine.context.resume();seqPaused=false;seqRunning=true;return;}await engine.stop();await engine.context.resume();const now=engine.context.currentTime+.06;for(const lane of lanes){lane.next=now;lane.index=0;lane.marks=[];}seqRunning=true;}
+async function startSteps(){if(seqRunning)return;await ready();if(seqPaused){await engine.context.resume();seqPaused=false;seqRunning=true;return;}await engine.stop();await engine.context.resume();const now=engine.context.currentTime+.06;for(const lane of lanes){lane.next=now;lane.index=0;lane.marks=[];lane.renew=false;}seqRunning=true;}
 async function toggleStepPause(){if(seqPaused){await startSteps();return;}if(seqRunning){seqRunning=false;seqPaused=true;await engine.context.suspend();}}
 seqPlay.onclick=()=>safely(()=>seqRunning?toggleStepPause():startSteps());seqStop.onclick=()=>safely(async()=>{seqRunning=false;seqPaused=false;await engine.stop();});
 setInterval(()=>{seqPlay.textContent=seqRunning?"PAUSE":"PLAY";if(!seqMode||!engine.context)return;const now=engine.context.currentTime;
- lanes.forEach((lane,id)=>{if(seqRunning){const interval=engine.stepDuration(id);if(!interval){lane.next=now+.06;lane.index=0;lane.marks=[];}else {if(lane.next<now-.2)lane.next=now+.01;let count=0;while(lane.next<now+.06&&count++<128){const j=lane.index%lane.length;lane.marks.push({time:lane.next,step:j,duration:interval});if(lane.steps[j]&&(!lane.rnd||Math.random()*100<lane.chance))engine.scheduledTrigger(id,lane.next,1,"step16");lane.index=(j+1)%lane.length;lane.next+=interval;}}}while(lane.marks.length>1&&lane.marks[1].time<=now)lane.marks.shift();const active=(seqRunning||seqPaused)&&lane.marks[0]?.time<=now?lane.marks[0].step:-1;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?Math.max(0,Math.min(100,(now-lane.marks[0].time)/lane.marks[0].duration*100))+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});
+ lanes.forEach((lane,id)=>{if(seqRunning){const interval=engine.stepDuration(id);if(!interval){lane.next=now+.06;lane.index=0;lane.marks=[];}else {if(lane.next<now-.2)lane.next=now+.01;let count=0;while(lane.next<now+.06&&count++<128){const j=lane.index%lane.length;if(j===0&&lane.rnd&&lane.renew){fillLane(id,"random");lane.renew=false;}lane.marks.push({time:lane.next,step:j,duration:interval});if(lane.steps[j])engine.scheduledTrigger(id,lane.next,1,"step16");lane.index=(j+1)%lane.length;if(lane.index===0&&lane.rnd)lane.renew=true;lane.next+=interval;}}}while(lane.marks.length>1&&lane.marks[1].time<=now)lane.marks.shift();const active=(seqRunning||seqPaused)&&lane.marks[0]?.time<=now?lane.marks[0].step:-1;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?Math.max(0,Math.min(100,(now-lane.marks[0].time)/lane.marks[0].duration*100))+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});
 },25);
 showSeq();
 
