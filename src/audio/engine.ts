@@ -255,10 +255,21 @@ export class Sampler {
       this.voices.shift();
     }
     const source = c.createBufferSource();
-    const prepared = preparedRegion({
+    let prepared = preparedRegion({
       ...p,
       reverse: p.reverse !== studio.fx.reverse,
     });
+    if(p.pingPong){
+      const base=prepared ?? p.buffer;
+      const a=prepared?0:Math.floor(p.start*base.length);
+      const n=prepared?base.length:Math.max(1,Math.floor(p.end*base.length)-a);
+      const out=c.createBuffer(base.numberOfChannels,n*2,base.sampleRate);
+      for(let ch=0;ch<base.numberOfChannels;ch++){
+        const d=base.getChannelData(ch),o=out.getChannelData(ch);
+        for(let j=0;j<n;j++){o[j]=d[a+j];o[n+j]=d[a+n-1-j];}
+      }
+      prepared=out;
+    }
     source.buffer =
       prepared ??
       (p.reverse !== studio.fx.reverse ? this.reversed(p.buffer) : p.buffer);
