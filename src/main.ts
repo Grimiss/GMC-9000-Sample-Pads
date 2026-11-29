@@ -525,12 +525,57 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) =>
   midiEditor?.release(`key:${e.code}`, midiEditor.audioTime(e.timeStamp)),
 );
+// Cache waveform peaks by audio buffer; playback updates only the small overlay.
+const padPeaks = new WeakMap<AudioBuffer, Float32Array>();
+function drawPadPreview(el: HTMLElement, p: Pad, position?: number) {
+  let canvas = el.querySelector<HTMLCanvasElement>(".pad-wave");
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.className = "pad-wave";
+    canvas.width = 220;
+    canvas.height = 64;
+    canvas.setAttribute("aria-hidden", "true");
+    el.querySelector(".pad-state")!.before(canvas);
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, 220, 64);
+  if (!p.buffer) return;
+  let peaks = padPeaks.get(p.buffer);
+  if (!peaks) {
+    peaks = new Float32Array(220);
+    const data = p.buffer.getChannelData(0);
+    for (let x = 0; x < 220; x++) {
+      const a = Math.floor(x * data.length / 220);
+      const b = Math.floor((x + 1) * data.length / 220);
+      for (let j = a; j < b; j += Math.max(1, Math.floor((b-a)/96)))
+        peaks[x] = Math.max(peaks[x], Math.abs(data[j]));
+    }
+    padPeaks.set(p.buffer, peaks);
+  }
+  ctx.strokeStyle = "#efb94d";
+  ctx.beginPath();
+  for (let x = 0; x < 220; x++) {
+    const h = Math.max(1, peaks[x] * 29);
+    ctx.moveTo(x + .5, 32-h);
+    ctx.lineTo(x + .5, 32+h);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#0008";
+  ctx.fillRect(0,0,p.start*220,64);
+  ctx.fillRect(p.end*220,0,(1-p.end)*220,64);
+  if (position !== undefined) {
+    ctx.fillStyle = "#fff1bd";
+    ctx.fillRect((p.start+position*(p.end-p.start))*220,0,2,64);
+  }
+}
 installViewportFit();
 setInterval(() => {
   document.querySelectorAll<HTMLElement>(".pad").forEach((el) => {
     const id = Number(el.dataset.pad),
       p = pads[id],
       phase = engine.phase(id);
+    drawPadPreview(el, p, phase?.audible && engine.status === "playing" ? phase.position : undefined);
     el.classList.toggle(
       "playing",
       !!phase?.audible && p.armed && engine.status === "playing",
