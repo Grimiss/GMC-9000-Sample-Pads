@@ -34,6 +34,8 @@ export class Sampler {
   timer = 0;
   seqEnabled = true;
   stepMode = false;
+  sequenceStep: ((id:number,index:number)=>boolean)|null=null;
+  sequenceReset: ((id:number)=>void)|null=null;
   private pingCache = new WeakMap<AudioBuffer, {key:string,buffer:AudioBuffer}>();
   stepDuration(id: number) { const p=pads[id]; if(!p.buffer)return 0; const b=p.buffer; const processed=!!(p.pitch || (p.stretch??1)!==1 || p.fadeIn || p.fadeOut || p.crossfade); const length=processed?Math.max(1,Math.round(Math.max(1,Math.floor((p.end-p.start)*b.length))*(p.stretch??1)))/b.sampleRate:(p.end-p.start)*b.duration; return Math.max(.001,length/(p.speed*2**(studio.fx.pitch/12))); }
 
@@ -155,6 +157,7 @@ export class Sampler {
       this.resetPad(id);
     } else {
       this.cancelPadOwner(id, "seq");
+    this.cancelPadOwner(id, "step16");
       this.origins.delete(id);
       this.next.delete(id);
     }
@@ -200,11 +203,13 @@ export class Sampler {
   }
   resetPad(id: number) {
     this.cancelPadOwner(id, "seq");
+    this.cancelPadOwner(id, "step16");
     this.beginCycle(id, this.context.currentTime + 0.01);
   }
   beginCycle(id: number, when: number) {
     this.origins.set(id, when);
     this.next.set(id, 0);
+    this.sequenceReset?.(id);
     for (const key of this.decisions.keys())
       if (key.startsWith(`${id}/`)) this.decisions.delete(key);
   }
@@ -435,7 +440,8 @@ export class Sampler {
         continue;
       const origin = this.origins.get(p.id);
       if (origin === undefined) continue;
-      const d = this.stepDuration(p.id)*(p.pingPong?2:1);
+      const d = this.stepDuration(p.id)*(p.pingPong&&modeOf(p)!=="CYCLE"?2:1);
+      if(modeOf(p)==="CYCLE"&&this.sequenceStep){let n=this.next.get(p.id)??0;if(origin+n*d<now-.1)n=Math.max(n,Math.floor((now-origin)/d));let guard=0;while(origin+n*d<now+.06&&guard++<128){const t=origin+n*d;if(this.sequenceStep(p.id,n))this.voice(p.id,Math.max(now,t),Math.max(0,now-t),"step16");n++;}this.next.set(p.id,n);continue;}
       if (modeOf(p) === "LOOP") {
         if (
           !this.voices.some(
