@@ -601,7 +601,7 @@ setInterval(() => {
       engine.playbackPosition(id)!==undefined && engine.context?.state==="running",
     );
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
-    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
+    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse&&modeOf(p)!=="CYCLE"?"REVERSE":modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
       ? (audioInput.recording && recordPad === id ? "RECORDING · TAP TO FINISH" : "TAP TO RECORD")
       : !p.armed
@@ -1062,6 +1062,7 @@ setInterval(()=>{
  const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
  const x=48,z=990,w=z-x;
+ if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const elapsed=running?(now-o!)/d:0;const j=running?Math.floor(elapsed)%lane.length:-1;for(let k=0;k<16;k++){const a=x+k*w/16;tx.fillStyle=lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/16-3,16);if(k===j){tx.fillStyle="#fff0ba";tx.fillRect(a+(elapsed%1)*(w/16-3),y+2,2,18);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1073,6 +1074,7 @@ setInterval(()=>{
  const head=x+Math.max(0,Math.min(1,pos))*w;
  tx.fillStyle="#c69a43";tx.fillRect(x+3,y+5,Math.max(0,head-x-3),12);
  tx.fillStyle="#fff0ba";tx.fillRect(head-1,y+2,2,18);
+ }
  }
  }
  const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
@@ -1094,13 +1096,13 @@ proxy("NORMALISE","normalise");proxy("TRIM SILENCE","silence");proxy("AUTO-CHOP"
 action("MAKE MONO",()=>safely(async()=>{const p=pads[selected],b=p.buffer;if(!b||b.numberOfChannels===1)return;await engine.init();const out=engine.context.createBuffer(1,b.length,b.sampleRate),d=out.getChannelData(0);for(let c=0;c<b.numberOfChannels;c++){const src=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=src[i]/b.numberOfChannels;}checkpoint();p.buffer=out;engine.changed(selected);render();}));
 proxy("BOUNCE / RESAMPLE","front-resample");proxy("EXPORT","front-export");proxy("IMPORT","front-import");proxy("COPY","copy");proxy("PASTE","paste");proxy("UNDO","undo");proxy("REDO","redo");proxy("DELETE SAMPLE","clear");proxy("OVERDUB","overdub");
 const modesBar=document.createElement("div");modesBar.className="sample-modes";
-for(const mode of ["ONE SHOT","LOOP","CYCLE"] as const){const b=document.createElement("button");b.textContent=mode;b.dataset.mode=mode;b.onclick=()=>{if(seqMode)return;checkpoint();const p=pads[selected];engine.cancel(selected);p.armed=false;p.mode=mode;p.loop=mode!=="ONE SHOT";render();refreshMode();};modesBar.append(b);}
+for(const mode of ["ONE SHOT","LOOP","CYCLE"] as const){const b=document.createElement("button");b.textContent=mode==="CYCLE"?"SEQUENCE":mode;b.dataset.mode=mode;b.onclick=()=>{if(mode==="CYCLE"){editDialog.close();openPadSequence(selected);return;}checkpoint();const p=pads[selected];engine.cancel(selected);p.armed=false;p.mode=mode;p.loop=mode!=="ONE SHOT";render();refreshMode();};modesBar.append(b);}
 const cross=document.createElement("label");cross.className="crossfade-setting";cross.innerHTML='LOOP CROSSFADE (s) <input type="number" min="0" max="5" step=".001" value="0">';const crossInput=cross.querySelector("input")!;crossInput.onchange=()=>{checkpoint();pads[selected].crossfade=Math.max(0,Math.min(5,Number(crossInput.value)||0));engine.changed(selected);};
 editorContent.prepend(modesBar,cross);
-function refreshMode(){const p=pads[selected],mode=seqMode?"ONE SHOT":modeOf(p);modesBar.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.dataset.mode===mode));cyclePanel.classList.toggle("expanded",mode==="CYCLE");cross.hidden=mode!=="LOOP";if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??0);}
+function refreshMode(){const p=pads[selected],mode=seqMode?"ONE SHOT":modeOf(p);modesBar.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.dataset.mode===mode));cyclePanel.classList.toggle("expanded",false);cross.hidden=mode!=="LOOP";if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??0);}
 setInterval(()=>{if(editDialog.open)refreshMode();},120);
 const nav=document.createElement("div");nav.className="performance-nav";machine.append(nav);
-for(const [label,id] of [["SEQUENCE","midi-edit"],["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
+for(const [label,id] of [["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
 const globalMenu=document.createElement("dialog");globalMenu.className="global-actions-dialog";machine.append(globalMenu);const projectButton=document.createElement("button");projectButton.textContent="PROJECT";projectButton.onclick=()=>globalMenu.showModal();nav.append(projectButton);const closeProject=document.createElement("button");closeProject.textContent="CLOSE";closeProject.onclick=()=>globalMenu.close();globalMenu.append(closeProject);
 for(const [label,id] of [["LOAD","project-load"],["SAVE","project-export"],["MIDI REC","midi-rec"],["PLAY","play"],["PAUSE","pause"],["SCENES","quick-scene"],["FX","quick-fx"]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{globalMenu.close();$("#"+id).click();};globalMenu.append(b);}
 
@@ -1111,7 +1113,7 @@ document.querySelectorAll<HTMLElement>(".mix-channel label").forEach(label=>{
  const update=()=>dial.style.setProperty("--angle",((Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*270-135)+"deg");input.addEventListener("input",update);update();
 });
 const modeReadout=document.createElement("span");modeReadout.className="console-mode-readout";toolsBar.prepend(modeReadout);
-setInterval(()=>{const p=pads[selected];modeReadout.textContent=seqMode?"ONE SHOT":modeOf(p)+(modeOf(p)==="CYCLE"?" · PLAY "+p.play+" / REST "+p.rest:"");},150);
+setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p);},150);
 
 /* Amber 12: integrate screen controls into the bezel. */
 lcd.querySelector(".lcd")!.append(toolsBar);
@@ -1119,11 +1121,11 @@ lcd.querySelector(".lcd")!.append(toolsBar);
 $("#stop").textContent="STOP ALL";
 
 const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";machine.append(playbackPanel);
-for(const label of ["ONE SHOT","LOOP","PING PONG","REVERSE"]){
+for(const label of ["ONE SHOT","LOOP","SEQUENCE","PING PONG","REVERSE"]){
  const b=document.createElement("button");b.textContent=label;playbackPanel.append(b);
- b.onclick=()=>{if(seqMode&&label!=="REVERSE")return;checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong){p.reverse=false;p.mode="LOOP";p.loop=true;}engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
+ b.onclick=()=>{if(label==="SEQUENCE"){openPadSequence(selected);return;}checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong){p.reverse=false;p.mode="LOOP";p.loop=true;}engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
 }
-setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[seqMode||modeOf(p)==="ONE SHOT",!seqMode&&modeOf(p)==="LOOP",!seqMode&&!!p.pingPong,p.reverse][i]));},100);
+setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",modeOf(p)==="CYCLE",!!p.pingPong&&modeOf(p)!=="CYCLE",p.reverse][i]));},100);
 
 
 /* Amber 21: dual performance and independent step sequencer */
@@ -1153,17 +1155,17 @@ for(let id=0;id<9;id++){
  const dial=document.createElement("label");dial.className="seq-chance";dial.innerHTML='<span class="seq-knob"><i></i><input aria-label="Chance" type="range" min="0" max="100" value="50"></span><output>50%</output>';row.append(dial);
  const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");};dial.style.setProperty("--angle","0deg");
 }
-function showSeq(){seqGrid.hidden=!seqMode;seqControls.hidden=!seqMode;tc.hidden=seqMode;timeline.querySelector("b")!.hidden=seqMode;perfButton.classList.toggle("lit",!seqMode);seqButton.classList.toggle("lit",seqMode);}
-async function switchSeq(value:boolean){if(value===seqMode)return;await stopTransport();seqMode=value;engine.stepMode=value;showSeq();render();}
-perfButton.onclick=()=>safely(()=>switchSeq(false));seqButton.onclick=()=>safely(()=>switchSeq(true));
-async function startSteps(){if(seqRunning)return;await ready();if(seqPaused){await engine.context.resume();seqPaused=false;seqRunning=true;return;}await engine.stop();await engine.context.resume();const now=engine.context.currentTime+.06;for(const lane of lanes){lane.next=now;lane.index=0;lane.marks=[];lane.renew=false;}seqRunning=true;}
-async function toggleStepPause(){if(seqPaused){await startSteps();return;}if(seqRunning){seqRunning=false;seqPaused=true;await engine.context.suspend();}}
-seqPlay.onclick=()=>safely(()=>seqRunning?toggleStepPause():startSteps());seqStop.onclick=()=>safely(async()=>{seqRunning=false;seqPaused=false;await engine.stop();});
-setInterval(()=>{seqPlay.textContent=seqRunning?"PAUSE":"PLAY";if(!seqMode||!engine.context)return;const now=engine.context.currentTime;
- lanes.forEach((lane,id)=>{if(seqRunning){const interval=engine.stepDuration(id);if(!interval){lane.next=now+.06;lane.index=0;lane.marks=[];}else {if(lane.next<now-.2)lane.next=now+.01;let count=0;while(lane.next<now+.06&&count++<128){const j=lane.index%lane.length;if(j===0&&lane.rnd&&lane.renew){fillLane(id,"random");lane.renew=false;}lane.marks.push({time:lane.next,step:j,duration:interval});if(lane.steps[j])engine.scheduledTrigger(id,lane.next,1,"step16");lane.index=(j+1)%lane.length;if(lane.index===0&&lane.rnd)lane.renew=true;lane.next+=interval;}}}while(lane.marks.length>1&&lane.marks[1].time<=now)lane.marks.shift();const active=(seqRunning||seqPaused)&&lane.marks[0]?.time<=now?lane.marks[0].step:-1;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?Math.max(0,Math.min(100,(now-lane.marks[0].time)/lane.marks[0].duration*100))+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});
-},25);
-showSeq();
-
+const sequenceDialog=document.createElement("dialog");sequenceDialog.className="pad-sequence-dialog";machine.append(sequenceDialog);
+const sequenceTitle=document.createElement("h3");sequenceDialog.append(sequenceTitle);
+const closeSequence=document.createElement("button");closeSequence.textContent="CLOSE";closeSequence.onclick=()=>sequenceDialog.close();sequenceDialog.append(closeSequence,seqGrid);
+seqHeader.remove();seqGrid.hidden=false;
+function openPadSequence(id:number){select(id);const p=pads[id];if(modeOf(p)!=="CYCLE"){checkpoint();engine.cancel(id);p.mode="CYCLE";p.loop=true;p.pingPong=false;p.armed=false;render();}sequenceTitle.textContent="PAD "+String(id+1).padStart(2,"0")+" — SEQUENCE";Array.from(seqGrid.children).forEach((row,i)=>(row as HTMLElement).hidden=i!==id);if(!sequenceDialog.open)sequenceDialog.showModal();}
+engine.sequenceStep=(id,n)=>{const lane=lanes[id],j=n%lane.length;if(n>0&&j===0&&lane.rnd)fillLane(id,"random");return lane.steps[j];};
+engine.sequenceReset=id=>{lanes[id].marks=[];};
+function startSteps(){return engine.play();}
+function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
+setInterval(()=>{if(!engine.context)return;const now=engine.context.currentTime;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const elapsed=running?(now-o!)/d:0;const active=running?Math.floor(elapsed)%lane.length:-1;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(elapsed%1*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});},25);
+tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250;const id=Math.floor((y-20)/25);if(id>=0&&id<9&&modeOf(pads[id])==="CYCLE")openPadSequence(id);});
 function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps[j]=value;b.classList.toggle("on",value);}
 let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
