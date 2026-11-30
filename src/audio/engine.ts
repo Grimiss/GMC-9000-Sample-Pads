@@ -34,6 +34,8 @@ export class Sampler {
   timer = 0;
   seqEnabled = true;
   stepMode = false;
+  overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,boolean>}>();
+  sequenceMarks = new Map<number,{time:number,index:number,duration:number}[]>();
   sequenceStep: ((id:number,index:number)=>boolean)|null=null;
   sequenceReset: ((id:number)=>void)|null=null;
   private pingCache = new WeakMap<AudioBuffer, {key:string,buffer:AudioBuffer}>();
@@ -195,7 +197,7 @@ export class Sampler {
     });
     this.voices = [];
     this.next.clear();
-    this.origins.clear();
+    this.origins.clear();this.overlapClock.clear();this.sequenceMarks.clear();
     this.elapsed = 0;
     this.status = "stopped";
     this.songEnd = Infinity;
@@ -210,6 +212,7 @@ export class Sampler {
     this.origins.set(id, when);
     this.next.set(id, 0);
     this.sequenceReset?.(id);
+    this.overlapClock.delete(id);this.sequenceMarks.delete(id);
     for (const key of this.decisions.keys())
       if (key.startsWith(`${id}/`)) this.decisions.delete(key);
   }
@@ -246,6 +249,7 @@ export class Sampler {
     velocity = 1,
     occurrence?: string,
     continuous = false,
+    envelope?: {attack:number;release:number;crossIn:boolean;crossOut:boolean},
   ) {
     const p = pads[id];
     if (
@@ -267,6 +271,7 @@ export class Sampler {
     let prepared = preparedRegion({
       ...p,
       reverse: p.reverse !== studio.fx.reverse,
+      crossfade:0, ...(envelope?{fadeIn:0,fadeOut:0}:{}),
     });
     if(p.pingPong && owner !== "step16" && !this.stepMode){
       const base=prepared ?? p.buffer;
@@ -311,6 +316,13 @@ export class Sampler {
         when + Math.max(edge, total - edge),
       );
       gain.gain.linearRampToValueAtTime(0, when + total);
+    }
+    if(envelope){
+      const a=Math.min(total/2,Math.max(0,envelope.attack)),b=Math.min(total/2,Math.max(0,envelope.release));
+      gain.gain.cancelScheduledValues(when);
+      gain.gain.setValueAtTime(a?0:velocity,when);
+      if(a){if(envelope.crossIn){const curve=Float32Array.from({length:64},(_,i)=>velocity*Math.sin(i/63*Math.PI/2));gain.gain.setValueCurveAtTime(curve,when,a);}else gain.gain.linearRampToValueAtTime(velocity,when+a);}
+      if(b){gain.gain.setValueAtTime(velocity,when+total-b);if(envelope.crossOut){const curve=Float32Array.from({length:64},(_,i)=>velocity*Math.cos(i/63*Math.PI/2));gain.gain.setValueCurveAtTime(curve,when+total-b,b);}else gain.gain.linearRampToValueAtTime(0,when+total);}
     }
     if (continuous) {
       source.loop = true;
@@ -441,7 +453,17 @@ export class Sampler {
       const origin = this.origins.get(p.id);
       if (origin === undefined) continue;
       const d = this.stepDuration(p.id)*(p.pingPong&&modeOf(p)!=="CYCLE"?2:1);
-      if(modeOf(p)==="CYCLE"&&this.sequenceStep){let n=this.next.get(p.id)??0;if(origin+n*d<now-.1)n=Math.max(n,Math.floor((now-origin)/d));let guard=0;while(origin+n*d<now+.06&&guard++<128){const t=origin+n*d;if(this.sequenceStep(p.id,n))this.voice(p.id,Math.max(now,t),Math.max(0,now-t),"step16");n++;}this.next.set(p.id,n);continue;}
+      if((modeOf(p)==="CYCLE"&&this.sequenceStep)||(modeOf(p)==="LOOP"&&!p.pingPong)){
+        const sequence=modeOf(p)==="CYCLE",rate=p.speed*2**(studio.fx.pitch/12),x=Math.min(d/4,Math.max(0,p.crossfade??.01)/rate);
+        let clock=this.overlapClock.get(p.id);if(!clock){clock={time:origin,index:0,previous:false,decisions:new Map()};this.overlapClock.set(p.id,clock);}
+        const active=(n:number)=>{if(!sequence)return true;if(!clock!.decisions.has(n))clock!.decisions.set(n,this.sequenceStep!(p.id,n));return clock!.decisions.get(n)!;};
+        let guard=0;while(clock.time<now+.12&&guard++<128){
+          const n=clock.index,on=active(n),next=active(n+1),overlap=on&&next?x:0,span=d-overlap,t=clock.time;
+          const marks=this.sequenceMarks.get(p.id)??[];marks.push({time:t,index:n,duration:span});while(marks.length>2&&marks[1].time<=now)marks.shift();this.sequenceMarks.set(p.id,marks);
+          if(on&&t>=now-.025)this.voice(p.id,Math.max(t,now),0,sequence?"step16":"seq",1,undefined,false,{attack:clock.previous?x:(p.fadeIn??0)/rate,release:next?x:(p.fadeOut??0)/rate,crossIn:clock.previous&&x>0,crossOut:next&&x>0});
+          clock.previous=on;clock.index++;clock.time+=span;clock.decisions.delete(n);
+        }continue;
+      }
       if (modeOf(p) === "LOOP") {
         if (
           !this.voices.some(
