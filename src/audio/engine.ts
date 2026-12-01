@@ -34,6 +34,25 @@ export class Sampler {
   timer = 0;
   seqEnabled = true;
   stepMode = false;
+  clockSource: "internal"|"dm" = "internal";
+  hostTransport: "stopped"|"playing"|"paused" = "stopped";
+  // DM integration: call receiveHostTransport on transport edges only, not BPM ticks
+  // or tape splice events. Host must unlock audio from a user gesture first.
+  // Standalone context suspension is not suitable for a shared DM AudioContext.
+  async receiveHostTransport(command:"play"|"pause"|"stop"){
+    this.hostTransport=command==="play"?"playing":command==="pause"?"paused":"stopped";
+    if(this.clockSource!=="dm")return;
+    if(command==="play"){await this.init();if(this.status==="paused"){await this.play();return;}if(this.status==="playing")await this.stop();await this.play(false);}
+    else if(command==="pause")await this.pause();
+    else await this.stop();
+  }
+  async setClockSource(source:"internal"|"dm"){
+    if(source===this.clockSource)return;
+    await this.stop();this.clockSource=source;
+    if(source==="dm"&&this.hostTransport==="playing")await this.play(false);
+  }
+  async stopAndDisarm(){await this.stop();for(const p of pads)p.armed=false;}
+
   overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,boolean>}>();
   sequenceMarks = new Map<number,{time:number,index:number,duration:number}[]>();
   sequenceStep: ((id:number,index:number)=>boolean)|null=null;
@@ -136,8 +155,9 @@ export class Sampler {
   }
   async trigger(id: number, independent = false, velocity = 1) {
     await this.init();
-    if (this.status === "paused") await this.play();
     const p = pads[id];
+    if(this.clockSource==="dm"&&this.hostTransport!=="playing"&&!independent&&modeOf(p)!=="ONE SHOT"){if(p.buffer)p.armed=!p.armed;return;}
+    if (this.status === "paused" && this.clockSource==="internal") await this.play();
     if (!p.buffer) return;
     if (this.stepMode || independent || modeOf(p) === "ONE SHOT") {
       if (p.retrigger === "replace")
@@ -165,7 +185,7 @@ export class Sampler {
     }
     this.schedule();
   }
-  async play() {
+  async play(autoArm=true) {
     await this.init();
     if (this.status === "paused") {
       await this.context.resume();
@@ -177,7 +197,7 @@ export class Sampler {
     this.epoch = this.context.currentTime;
     this.elapsed = 0;
     const loaded = pads.filter((p) => p.buffer && modeOf(p) !== "ONE SHOT");
-    if (!loaded.some((p) => p.armed)) loaded.forEach((p) => (p.armed = true));
+    if (autoArm && !loaded.some((p) => p.armed)) loaded.forEach((p) => (p.armed = true));
     for (const p of loaded.filter((p) => p.armed)) this.resetPad(p.id);
     this.schedule();
   }
@@ -445,7 +465,7 @@ export class Sampler {
     return r;
   }
   schedule() {
-    if (this.status !== "playing" || this.stepMode) return;
+    if (this.status !== "playing" || this.stepMode || (this.clockSource==="dm"&&this.hostTransport!=="playing")) return;
     const now = this.context.currentTime;
     for (const p of pads) {
       if (!this.seqEnabled || !p.buffer || !p.armed || modeOf(p) === "ONE SHOT")
