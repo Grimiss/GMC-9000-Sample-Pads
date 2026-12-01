@@ -1893,3 +1893,36 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .character-fidelity{display:flex;align-items:center;gap:10px;font-size:12px;color:#ded6c4;}
 .character-fidelity input{flex:1;min-width:0;accent-color:#eab044;}
 .character-fidelity output{min-width:40px;color:#eab044;text-align:right;}
+
+/* Amber 32 — fine-grain injection-moulded chassis.
+   One material across the shell and raised display shoulders; no floating bezel shadows. */
+.machine {
+  --mould-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.94' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.085'/%3E%3C/svg%3E");
+  background:var(--mould-grain),linear-gradient(145deg,#222320,#181917 72%,#20211e);
+  background-size:64px 64px,100% 100%;
+  background-origin:border-box;
+  background-clip:border-box;
+  border-color:#1b1c19;
+  box-shadow:inset 0 1px 2px #ffffff18,inset 0 -2px 3px #0005,0 12px 24px #0009;
+}
+.machine > .lcd-case,.machine > .performance-view,.machine #sample-editor-dialog .lcd-case {
+  border:5px solid transparent;
+  border-radius:15px;
+  background:
+    var(--mould-grain) padding-box,
+    linear-gradient(160deg,#343531 0%,#292a26 30%,#222320 72%,#1d1e1b 100%) padding-box,
+    var(--mould-grain) border-box,
+    linear-gradient(155deg,#262723,#1b1c19 72%,#1e1f1c) border-box;
+  background-size:64px 64px,100% 100%,64px 64px,100% 100%;
+  box-shadow:inset 0 2px 4px #ffffff10,inset 0 -2px 4px #0003,0 0 4px 2px #1e1f1c;
+}
+.machine > .lcd-case .lcd,.machine #sample-editor-dialog .lcd-case .lcd{
+  border-color:#10110e;
+  box-shadow:inset 0 2px 8px #000b,0 -1px 1px #0008,0 1px 1px #ffffff19;
+}
+.machine > .performance-view b{
+  box-shadow:inset 0 2px 4px #0007;
+}
+.machine > .performance-view canvas{
+  box-shadow:inset 0 -2px 4px #0007,0 1px 1px #ffffff14;
+}
