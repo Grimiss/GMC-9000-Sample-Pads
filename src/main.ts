@@ -60,7 +60,7 @@ function render() {
   const p = pads[selected];
   $("#lcd-number").textContent = String(selected + 1).padStart(2, "0");
   $("#lcd-name").textContent = p.name;
-  $("#loop").textContent = typeof seqMode!=="undefined" && seqMode ? "ONE SHOT" : modeOf(p);
+  $("#loop").textContent = modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p);
   $<HTMLInputElement>("#play-count").value = String(p.play);
   $<HTMLInputElement>("#rest-count").value = String(p.rest);
   for (const key of ["start", "end", "speed", "stretch"] as const) {
@@ -322,6 +322,7 @@ $("#f3").onclick = () => {
 $("#f4").onclick = () => $<HTMLInputElement>("#sr").focus();
 $("#f5").onclick = () => $<HTMLInputElement>("#delay").focus();
 async function playTransport() {
+  if(engine.clockSource==="dm")return;
   if(seqMode){await startSteps();return;}
   if (v2UI?.song.playing) {
     if (v2UI.song.paused) await v2UI.song.pause();
@@ -330,6 +331,7 @@ async function playTransport() {
   await midiEditor!.play();
 }
 async function pauseTransport() {
+  if(engine.clockSource==="dm")return;
   if(seqMode){await toggleStepPause();return;}
   if (v2UI?.song.playing) {
     await v2UI.song.pause();
@@ -355,8 +357,8 @@ $("#stop").onclick = () =>
     if (v2UI?.inputOwned) await v2UI.finishHeld();
     else await finishRecording();
     if (v2UI?.resampling) await v2UI.finishResample();
-    await stopTransport();
-    message("STOP · ALL CYCLES RESET");
+    await stopTransport();await engine.stopAndDisarm();render();
+    message("STOP · ALL PADS DISARMED");
   });
 $("#master").oninput = () => { engine.volume(Number($<HTMLInputElement>("#master").value)); updateKnob("master"); };
 updateKnob("master");
@@ -1171,3 +1173,17 @@ let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
 seqGrid.addEventListener("pointermove",e=>{if(e.pointerId!==paintPointer)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLButtonElement>(".seq-step");if(b&&seqGrid.contains(b))paintStep(b,paintValue);});
 for(const event of ["pointerup","pointercancel","lostpointercapture"])seqGrid.addEventListener(event,()=>{paintPointer=null;});
+
+/* DM host adapter: direct calls, no postMessage or implicit BPM sync.
+   The host should call unlock from a user gesture and transport on edges.
+   Tape wrap, rewind, fast-forward and speed changes deliberately do not reset lanes. */
+export const gmcHost = {
+ unlock:()=>ready(),
+ transport:async(command:"play"|"pause"|"stop")=>{await engine.receiveHostTransport(command);render();},
+ setClock:async(source:"internal"|"dm")=>{await engine.setClockSource(source);render();},
+ stopAll:async()=>{await engine.stopAndDisarm();render();}
+};
+const clockButton=document.createElement("button");nav.append(clockButton);
+clockButton.onclick=()=>safely(async()=>{await gmcHost.setClock(engine.clockSource==="internal"?"dm":"internal");});
+const clockStatus=document.createElement("small");clockStatus.className="gmc-clock-status";nav.append(clockStatus);
+setInterval(()=>{clockButton.textContent=engine.clockSource==="internal"?"INTERNAL":"DM CLOCK";clockButton.classList.toggle("lit",engine.clockSource==="dm");clockStatus.textContent=engine.clockSource==="dm"?"DM · "+engine.hostTransport.toUpperCase():engine.status.toUpperCase();},100);
