@@ -7,6 +7,9 @@ export interface Pad {
   speed: number;
   reverse: boolean;
   pingPong?: boolean;
+  character?: "DIGITAL"|"TAPE"|"VINYL";
+  characterEra?: "80s"|"90s"|"00s";
+  fidelity?: number;
   level: number;
   play: number;
   rest: number;
