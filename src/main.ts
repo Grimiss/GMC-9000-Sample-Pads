@@ -1187,3 +1187,17 @@ const clockButton=document.createElement("button");nav.append(clockButton);
 clockButton.onclick=()=>safely(async()=>{await gmcHost.setClock(engine.clockSource==="internal"?"dm":"internal");});
 const clockStatus=document.createElement("small");clockStatus.className="gmc-clock-status";nav.append(clockStatus);
 setInterval(()=>{clockButton.textContent=engine.clockSource==="internal"?"INTERNAL":"DM CLOCK";clockButton.classList.toggle("lit",engine.clockSource==="dm");clockStatus.textContent=engine.clockSource==="dm"?"DM · "+engine.hostTransport.toUpperCase():engine.status.toUpperCase();},100);
+
+/* Amber 31: per-pad character. Keep legacy controls mounted but hidden for compatibility. */
+const oldDegradation=$(".degradation");oldDegradation.style.display="none";
+const characterPanel=document.createElement("section");characterPanel.className="character-panel";
+characterPanel.innerHTML='<b>CHARACTER</b><div class="character-medium"></div><div class="character-era"></div><label class="character-fidelity">FIDELITY <input type="range" min="0" max="100" step="1"><output></output></label>';
+oldDegradation.after(characterPanel);
+const characterReadout=document.createElement("span");characterReadout.className="character-readout";lcd.querySelector(".lcd")!.append(characterReadout);
+for(const medium of ["VINYL","TAPE","DIGITAL"] as const){const b=document.createElement("button");b.textContent=medium;characterPanel.querySelector(".character-medium")!.append(b);b.onclick=()=>{checkpoint();pads[selected].character=medium;engine.changed(selected);refreshCharacter();};}
+for(const era of ["80s","90s","00s"] as const){const b=document.createElement("button");b.textContent=era;characterPanel.querySelector(".character-era")!.append(b);b.onclick=()=>{checkpoint();pads[selected].characterEra=era;engine.changed(selected);refreshCharacter();};}
+const fidelityInput=characterPanel.querySelector("input")!;
+fidelityInput.oninput=()=>{pads[selected].fidelity=Number(fidelityInput.value);refreshCharacter();};
+fidelityInput.onchange=()=>engine.changed(selected);
+function refreshCharacter(){const p=pads[selected],medium=p.character??"DIGITAL",era=p.characterEra??"00s",f=p.fidelity??50;characterReadout.textContent="CHARACTER: "+medium+" • "+era+" • "+f+"%";characterPanel.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.textContent===medium||b.textContent===era));if(document.activeElement!==fidelityInput)fidelityInput.value=String(f);characterPanel.querySelector("output")!.textContent=f+"%";}
+refreshCharacter();setInterval(refreshCharacter,100);
