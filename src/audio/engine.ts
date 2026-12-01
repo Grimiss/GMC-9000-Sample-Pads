@@ -138,7 +138,7 @@ export class Sampler {
     Object.assign(this, createEffects(c, this.filter, this.master));
     this.channels = pads.map(p => { const gain=c.createGain(), pan=c.createStereoPanner(), meter=c.createAnalyser(), send=c.createGain(); gain.gain.value=p.level; pan.pan.value=p.pan??0; meter.fftSize=256; send.gain.value=0; gain.connect(pan); pan.connect(meter); meter.connect(this.crusher); meter.connect(send); send.connect(this.delay); send.connect(this.convolver); return {gain,pan,meter,send}; });
     this.setFX(studio.fx);
-    this.degrade(12000, 10);
+    this.degrade(c.sampleRate, 24);
     this.timer = window.setInterval(() => this.schedule(), 25);
   }
   async import(file: File, id: number) {
@@ -261,6 +261,29 @@ export class Sampler {
     }
     this.voices = this.voices.filter((v) => v.pad !== id);
   }
+  // Per-voice character is upstream of the pad mixer and sends. No timing changes.
+  private characterCache=new WeakMap<AudioBuffer,Map<string,AudioBuffer>>();
+  private colour(buffer:AudioBuffer,id:number){
+    const p=pads[id],medium=p.character??"DIGITAL",era=p.characterEra??"00s",f=Math.max(0,Math.min(1,(p.fidelity??50)/100));
+    const age=era==="80s"?1:era==="90s"?.55:.12;
+    const amount=(1-f)*age;
+    if(amount===0)return buffer;
+    const key=medium+era+f;let versions=this.characterCache.get(buffer);if(!versions){versions=new Map();this.characterCache.set(buffer,versions);}const hit=versions.get(key);if(hit)return hit;
+    const out=this.context.createBuffer(buffer.numberOfChannels,buffer.length,buffer.sampleRate),sr=buffer.sampleRate;
+    for(let ch=0;ch<buffer.numberOfChannels;ch++){
+      const input=buffer.getChannelData(ch),data=out.getChannelData(ch);let low=0,held=0,phase=1,crackle=0;
+      const bits=Math.max(5,Math.round(24-19*amount)),quant=2**(bits-1),ratio=Math.max(.08,1-1.6*amount);
+      for(let i=0;i<input.length;i++){
+        const dry=input[i];let wet=dry;
+        if(medium==="DIGITAL"){phase+=ratio;if(phase>=1){phase-=1;held=Math.round(dry*quant)/quant;}wet=held;}
+        else if(medium==="TAPE"){const pos=Math.max(0,Math.min(input.length-1,i+amount*sr*.0015*(Math.sin(i/sr*2*Math.PI*.65)+.2*Math.sin(i/sr*2*Math.PI*7))));const j=Math.floor(pos);const v=input[j]*(1-(pos-j))+(input[Math.min(j+1,input.length-1)]??0)*(pos-j);const drive=1+amount*4;wet=Math.tanh(v*drive)/Math.tanh(drive)+(Math.random()*2-1)*amount*.012;}
+        else {if(Math.random()<amount*.0008)crackle=(Math.random()*2-1)*.25;crackle*=.84;wet=dry+crackle+(Math.random()*2-1)*amount*.018;}
+        if(medium!=="DIGITAL"){low+=(wet-low)*Math.max(.05,1-amount*.9);wet=low;}
+        data[i]=dry+(wet-dry)*Math.min(1,amount*2);
+      }
+    }
+    if(versions.size>=3)versions.delete(versions.keys().next().value!);versions.set(key,out);return out;
+  }
   private voice(
     id: number,
     when: number,
@@ -309,6 +332,7 @@ export class Sampler {
     source.buffer =
       prepared ??
       (p.reverse !== studio.fx.reverse ? this.reversed(p.buffer) : p.buffer);
+    source.buffer=this.colour(source.buffer!,id);
     source.playbackRate.value = p.speed * 2 ** (studio.fx.pitch / 12);
     const gain = c.createGain();
     gain.gain.value = velocity;
