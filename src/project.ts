@@ -160,6 +160,7 @@ export function validatePad(p: PadSettings, id: number) {
       (p.sequenceLength !== undefined && (!Number.isInteger(p.sequenceLength) || p.sequenceLength<1 || p.sequenceLength>64)) ||
       (p.sequenceSteps !== undefined && (!Array.isArray(p.sequenceSteps)||![16,32,64].includes(p.sequenceSteps.length)||p.sequenceSteps.some(v=>typeof v!=="boolean"))) ||
       (p.sequenceRandom !== undefined && typeof p.sequenceRandom !== "boolean") ||
+      (p.skipChance !== undefined && (!Number.isInteger(p.skipChance)||!finite(p.skipChance,0,3))) ||
       (p.sequenceChance !== undefined && !finite(p.sequenceChance,0,100)))
     throw new Error("Invalid sequence settings");
   const bounds: Record<string, [number, number]> = {
@@ -437,6 +438,7 @@ export function legacySettings(raw: unknown) {
       sequenceSteps:p.sequenceSteps,
       sequenceRandom:p.sequenceRandom,
       sequenceChance:p.sequenceChance,
+      skipChance:p.skipChance??0,
       pingPong:p.pingPong,
     })),
     globals,

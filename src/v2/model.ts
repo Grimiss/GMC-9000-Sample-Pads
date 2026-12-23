@@ -4,6 +4,7 @@ export type PadMode = "ONE SHOT" | "LOOP" | "CYCLE";
 export const modeOf = (p: Pick<Pad, "loop" | "mode" | "pingPong">): PadMode =>
   p.pingPong && p.mode === "LOOP" ? "CYCLE" : p.mode ?? (p.loop ? "CYCLE" : "ONE SHOT");
 export const padDefaults = {
+  skipChance: 0,
   pitch: 0,
   stretch: 1,
   fadeIn: 0,

@@ -1128,11 +1128,11 @@ wave.addEventListener("pointermove",e=>{
 });
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
-const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · RND · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · CH · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
 const lengthColumn=timeline.querySelector(".timeline-lengths")!;
 (lengthColumn as HTMLElement).style.cssText="flex:0 0 218px;width:218px;display:grid;grid-template-rows:12.48px repeat(9,15.6px);height:156px;";
 const timelineLengths=pads.map((p,id)=>{
- const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 38px minmax(0,1fr);gap:2px;align-items:center;height:15.6px;min-width:0";for(const [label,mode] of [["ALL","all"],["RND","random"],["CLR","clear"]] as const){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{checkpoint();if(mode==="random"){setRandom(id,!lanes[id].rnd);if(lanes[id].rnd)fillLane(id,"random");}else{setRandom(id,false);fillLane(id,mode);}render();};row.append(b);}row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};row.append(rep);row.querySelectorAll("button").forEach(b=>b.style.cssText="height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;");lengthColumn.append(row);
+ const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 38px minmax(0,1fr);gap:2px;align-items:center;height:15.6px;min-width:0";for(const [label,mode] of [["ALL","all"],["CH 0","chance"],["CLR","clear"]] as const){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{checkpoint();if(mode==="chance")cycleChance(id);else fillLane(id,mode);render();};row.append(b);}row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};row.append(rep);row.querySelectorAll("button").forEach(b=>b.style.cssText="height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;");lengthColumn.append(row);
  input.onchange=()=>{setPadLength(id,input.valueAsNumber);input.value=String(sequenceLengthOf(pads[id]));};
  input.onfocus=()=>input.select();
  input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();input.blur();}else if(e.key==="Escape"){e.preventDefault();input.value=String(sequenceLengthOf(pads[id]));input.blur();}};
@@ -1162,15 +1162,19 @@ for(let id=0;id<9;id++){
 }
 document.fonts?.ready.then(()=>mixerNames.forEach((display,id)=>{delete display.dataset.name;refreshMixerName(id);}));
 const meterData=new Float32Array(256);
+const skippedHeads=new Uint8Array(9);
 const timelineHeads=new Float32Array(9);
 setInterval(()=>{
- timelineHeads.fill(-1);
+ timelineHeads.fill(-1);skippedHeads.fill(0);
  const now=engine.context?.currentTime??0;tx.clearRect(0,0,1400,250);tx.font="bold 16px monospace";tx.fillStyle="#d8c49b";for(let g=0;g<4;g++){const label=String(g*8+1).padStart(2,"0")+"–"+String(g*8+8).padStart(2,"0");tx.fillText(label,50+(g+.5)*1340/4-tx.measureText(label).width/2,15);}
  for(let id=0;id<9;id++){
- const y=20+id*25,p=pads[id];const recording=audioInput.recording&&recordPad===id,playing=engine.playbackPosition(id)!==undefined&&engine.context?.state==="running";const activeColor=recording?"#a6534b":playing?"#668d69":"#b88b39";const chEl=mixer.children[id];chEl.classList.toggle("playing",playing);chEl.classList.toggle("capturing",recording);const controls=timelineLengths[id].parentElement!;controls.children[1].classList.toggle("lit",lanes[id].rnd);controls.children[4].classList.toggle("lit",sequenceRepeats(p));tx.fillStyle=recording?"#482b28":playing?"#293d2d":"#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
+ const y=20+id*25,p=pads[id];const recording=audioInput.recording&&recordPad===id,playing=engine.playbackPosition(id)!==undefined&&engine.context?.state==="running";const activeColor=recording?"#a6534b":playing?"#668d69":"#b88b39";const chEl=mixer.children[id];chEl.classList.toggle("playing",playing);chEl.classList.toggle("capturing",recording);const controls=timelineLengths[id].parentElement!;refreshChance(id);controls.children[4].classList.toggle("lit",sequenceRepeats(p));tx.fillStyle=recording?"#482b28":playing?"#293d2d":"#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
  const x=50,z=1390,w=z-x;
- if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k>=lane.length?"#1b1b16":lane.steps[k]?activeColor:"#393326";tx.fillRect(a,y+3,w/32-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;timelineHeads[id]=a+pos*(w/32-2);}}}else{
+ if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;
+ const steps=lane.steps;
+ if(j>=0&&steps[j]&&mark?.skipped&&now<mark.time+mark.duration)skippedHeads[id]=1;
+ for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k>=lane.length?"#1b1b16":k===j&&skippedHeads[id]?"#777e85":steps[k]?activeColor:"#393326";tx.fillRect(a,y+3,w/32-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;timelineHeads[id]=a+pos*(w/32-2);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1198,6 +1202,8 @@ setInterval(()=>{
  tx.fillStyle="#fffbe0";
  for(let id=0;id<timelineHeads.length;id++){
    if(timelineHeads[id]<0)continue;
+   tx.fillStyle=skippedHeads[id]?"#c5cbd0":"#fffbe0";
+   tx.shadowColor=skippedHeads[id]?"#959ca3":"rgba(255,215,120,.95)";
    const x=Math.max(52,Math.min(1388,Math.round(timelineHeads[id])));
    tx.fillRect(x-2,22+id*25,4,18);
  }
@@ -1270,10 +1276,6 @@ const fallbackSteps=defaultSequenceSteps();
 const lanes=Array.from({length:9},(_,id)=>({
  get steps(){const steps=pads[id].sequenceSteps;if(!steps)return fallbackSteps;return steps.length===64?steps:[...steps,...fallbackSteps.slice(steps.length)];},
  set steps(steps:boolean[]){pads[id].sequenceSteps=steps;},
- get rnd(){return pads[id].sequenceRandom??false;},
- set rnd(value:boolean){pads[id].sequenceRandom=value;},
- get chance(){return pads[id].sequenceChance??50;},
- set chance(value:number){pads[id].sequenceChance=value;},
  get length(){return sequenceLengthOf(pads[id]);},
  set length(value:number){pads[id].sequenceLength=value;},
  marks:[] as {time:number,step:number,duration:number}[]
@@ -1286,20 +1288,42 @@ const seqControls=seqHeader.querySelector<HTMLElement>(".seq-controls")!;
 
 const seqGrid=document.createElement("div");seqGrid.className="seq-grid";timeline.append(seqGrid);
 const laneButtons:HTMLButtonElement[][]=[];
-const randomButtons:HTMLButtonElement[]=[];
-function fillLane(id:number,mode:"all"|"clear"|"random",renewing=false){const lane=lanes[id];lane.steps=lane.steps.map((_,j)=>j<lane.length&&(mode==="all"||(mode==="random"&&Math.random()*100<lane.chance)));laneButtons[id].forEach((b,j)=>b.classList.toggle("on",lane.steps[j]));if(!renewing){engine.invalidateSequenceSteps(id);midiEditor?.changed();}}
-function setRandom(id:number,on:boolean){lanes[id].rnd=on;randomButtons[id].classList.toggle("lit",on);midiEditor?.changed();}
+const chanceButtons:HTMLButtonElement[]=[];
+function refreshChance(id:number){
+ const value=pads[id].skipChance??0;
+ const button=timelineLengths[id].parentElement!.children[1] as HTMLButtonElement;
+ if(button.dataset.chance===String(value))return;
+ for(const b of [button,chanceButtons[id]]){
+   b.dataset.chance=String(value);
+   b.textContent="CH "+value;
+   b.title="Pad "+(id+1)+" · CHANCE · "+value*25+"% skip";
+   b.setAttribute("aria-label",b.title);
+   b.classList.toggle("lit",value>0);
+ }
+}
+function cycleChance(id:number){
+ pads[id].skipChance=((pads[id].skipChance??0)+1)%4;
+ refreshChance(id);
+ midiEditor?.changed();
+}
+function fillLane(id:number,mode:"all"|"clear"){
+ const lane=lanes[id];
+ lane.steps=lane.steps.map((on,j)=>j<32?mode==="all":on);
+ laneButtons[id].forEach((b,j)=>b.classList.toggle("on",lane.steps[j]));
+ engine.invalidateSequenceSteps(id);
+ midiEditor?.changed();
+}
 
 for(let id=0;id<9;id++){
  const lane=lanes[id],row=document.createElement("div");row.className="seq-row";seqGrid.append(row);
  for(let group=0;group<1;group++){const label=document.createElement("span");label.className="seq-row-index";label.textContent="01–32";label.style.gridRow=String(group+1);label.style.gridColumn="1";row.append(label);}
  const buttons:HTMLButtonElement[]=[];laneButtons.push(buttons);
  for(let j=0;j<32;j++){const b=document.createElement("button");b.className="seq-step";b.style.gridRow=String(Math.floor(j/32)+1);b.style.gridColumn=String(j%32+2);if(j%32!==0&&j%8===0)b.classList.add("group-start");b.classList.toggle("on",lane.steps[j]);b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
- const all=document.createElement("button");all.className="seq-all";all.textContent="ALL";all.onclick=()=>{setRandom(id,false);fillLane(id,"all");};row.append(all);
- const rnd=document.createElement("button");rnd.className="seq-rnd";rnd.textContent="RND";randomButtons.push(rnd);rnd.onclick=()=>{setRandom(id,!lane.rnd);if(lane.rnd)fillLane(id,"random");};row.append(rnd);
- const clr=document.createElement("button");clr.className="seq-clear";clr.textContent="CLR";clr.onclick=()=>{setRandom(id,false);fillLane(id,"clear");};row.append(clr);
- const dial=document.createElement("label");dial.className="seq-chance";dial.innerHTML='<span class="seq-knob"><i></i><input aria-label="Chance" type="range" min="0" max="100" value="50"></span><output>50%</output>';row.append(dial);
- const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");midiEditor?.changed();};dial.style.setProperty("--angle","0deg");
+ const all=document.createElement("button");all.className="seq-all";all.textContent="ALL";all.onclick=()=>{fillLane(id,"all");};row.append(all);
+ const chance=document.createElement("button");chance.className="seq-rnd";chanceButtons.push(chance);
+ chance.onclick=()=>{checkpoint();cycleChance(id);};row.append(chance);refreshChance(id);
+ const clr=document.createElement("button");clr.className="seq-clear";clr.textContent="CLR";clr.onclick=()=>{fillLane(id,"clear");};row.append(clr);
+
 }
 const sequenceDialog=document.createElement("dialog");sequenceDialog.className="pad-sequence-dialog";machine.append(sequenceDialog);
 const sequenceTitle=document.createElement("h3");sequenceDialog.append(sequenceTitle);
@@ -1318,11 +1342,11 @@ sequenceRepeatButton.onclick=()=>{changePlayback("REPEAT");refreshPlaybackButton
 const closeSequence=document.createElement("button");closeSequence.textContent="CLOSE";closeSequence.onclick=()=>sequenceDialog.close();sequenceDialog.append(sequenceControls,closeSequence,seqGrid);
 seqHeader.remove();seqGrid.hidden=false;
 function openPadSequence(id:number){select(id);const p=pads[id];if(modeOf(p)!=="CYCLE"){checkpoint();useSequence(p);engine.changed(id);render();}lengthInput.value=String(lanes[id].length);refreshPlaybackButton(sequenceRepeatButton,p);sequenceTitle.textContent="PAD "+String(id+1).padStart(2,"0")+" — SEQUENCE";Array.from(seqGrid.children).forEach((row,i)=>(row as HTMLElement).hidden=i!==id);if(!sequenceDialog.open)sequenceDialog.showModal();}
-engine.sequenceStep=(id,n)=>{const lane=lanes[id],j=n%lane.length;if(n>0&&j===0&&lane.rnd)fillLane(id,"random",true);return lane.steps[j];};
+engine.sequenceStep=(id,n)=>lanes[id].steps[n%lanes[id].length];
 engine.sequenceReset=id=>{lanes[id].marks=[];};
 function startSteps(){return engine.play();}
 function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
-setInterval(()=>{const now=engine.context?.currentTime??0;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);b.classList.toggle("on",j<lane.length&&lane.steps[j]);});randomButtons[id].classList.toggle("lit",lane.rnd);});if(sequenceDialog.open)refreshPlaybackButton(sequenceRepeatButton,pads[selected]);},25);
+setInterval(()=>{const now=engine.context?.currentTime??0;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);b.classList.toggle("on",j<lane.length&&lane.steps[j]);});});if(sequenceDialog.open)refreshPlaybackButton(sequenceRepeatButton,pads[selected]);},25);
 tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50||modeOf(pads[id])==="ONE SHOT"){select(id);return;}if(modeOf(pads[id])!=="CYCLE"){useSequence(pads[id]);engine.changed(id);}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
 function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps=lane.steps.map((on,i)=>i===j?value:on);b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));midiEditor?.changed();}
 let paintPointer:number|null=null,paintValue=false;
@@ -1700,7 +1724,7 @@ async function openSet(name:string,data:unknown,bank=-1){
     }
     engine.mix(id);
     laneButtons[id].forEach((button,j)=>button.classList.toggle("on",lanes[id].steps[j]));
-    randomButtons[id].classList.toggle("lit",lanes[id].rnd);
+    refreshChance(id);
   });
   render();
   selectSet(name,bank);

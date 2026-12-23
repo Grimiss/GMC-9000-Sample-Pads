@@ -371,6 +371,7 @@ export class SongController {
           a.sequenceRepeat === b.sequenceRepeat &&
           a.sequenceLength === b.sequenceLength &&
           a.sequenceRandom === b.sequenceRandom &&
+          (a.skipChance??0) === (b.skipChance??0) &&
           a.sequenceChance === b.sequenceChance &&
           JSON.stringify(a.sequenceSteps) === JSON.stringify(b.sequenceSteps) &&
           a.armed &&

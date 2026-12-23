@@ -12,6 +12,7 @@ export interface Pad {
   sequenceSteps?: boolean[];
   sequenceRandom?: boolean;
   sequenceChance?: number;
+  skipChance?: number; // 0–3, in quarters. Legacy sequenceChance was pattern density.
   character?: "DIGITAL"|"TAPE"|"VINYL";
   characterEra?: "80s"|"90s"|"00s";
   fidelity?: number;

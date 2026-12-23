@@ -57,8 +57,8 @@ export class Sampler {
   }
   async stopAndDisarm(){await this.stop();for(const p of pads)p.armed=false;}
 
-  overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,boolean>,endIndex?:number}>();
-  sequenceMarks = new Map<number,{time:number,index:number,duration:number,audible:boolean}[]>();
+  overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,"rest"|"skip"|"play">,endIndex?:number}>();
+  sequenceMarks = new Map<number,{time:number,index:number,duration:number,audible:boolean,skipped?:boolean}[]>();
   /** Edits affect the next unscheduled step without resetting the running sample. */
   invalidateSequenceSteps(id:number) { this.overlapClock.get(id)?.decisions.clear(); }
   setSequenceRepeat(id:number,repeat:boolean) {
@@ -524,10 +524,25 @@ export class Sampler {
         if(sequence&&!sequenceRepeats(p))clock.endIndex??=Math.max(length,Math.ceil(clock.index/length)*length);
         else clock.endIndex=undefined;
         const limit=clock.endIndex??Infinity;
-        const active=(n:number)=>{if(n>=limit)return false;if(!sequence)return true;if(!clock!.decisions.has(n))clock!.decisions.set(n,this.sequenceStep!(p.id,n));return clock!.decisions.get(n)!;};
+        // A crossfade may need the upcoming trigger early. Reuse that same roll at onset.
+        const decisions=clock.decisions;
+        const decide=(n:number)=>{
+          if(n>=limit)return "rest";
+          if(!sequence)return "play";
+          const cached=decisions.get(n);
+          if(cached)return cached;
+          const chance=p.skipChance??0;
+          const result=!this.sequenceStep!(p.id,n)?"rest":
+            chance>0 && this.random()<chance/4?"skip":"play";
+          decisions.set(n,result);
+          return result;
+        };
         let guard=0;while(clock.index<limit&&clock.time<now+.12&&guard++<128){
-          const n=clock.index,on=active(n),next=x>0&&active(n+1),overlap=on&&next?x:0,span=d-overlap,t=clock.time;
-          const marks=this.sequenceMarks.get(p.id)??[];marks.push({time:t,index:n,duration:span,audible:on});while(marks.length>2&&marks[1].time<=now)marks.shift();this.sequenceMarks.set(p.id,marks);
+          const n=clock.index,result=decide(n),on=result==="play",t=clock.time;
+          const following=x>0 && result!=="rest"?decide(n+1):"rest";
+          // Preserve the programmed overlap timing even on silent occurrences.
+          const span=d-(following!=="rest"?x:0),next=on && following==="play";
+          const marks=this.sequenceMarks.get(p.id)??[];marks.push({time:t,index:n,duration:span,audible:on,skipped:result==="skip"});while(marks.length>2&&marks[1].time<=now)marks.shift();this.sequenceMarks.set(p.id,marks);
           if(on&&t>=now-.025)this.voice(p.id,Math.max(t,now),0,sequence?"step16":"seq",1,undefined,false,{attack:clock.previous&&x>0?x:(p.fadeIn??0)/rate,release:next?x:(p.fadeOut??0)/rate,crossIn:clock.previous&&x>0,crossOut:next&&x>0});
           clock.previous=on;clock.index++;clock.time+=span;clock.decisions.delete(n);
         }
