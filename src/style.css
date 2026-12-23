@@ -2081,3 +2081,11 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine > .performance-view .timeline-lane-controls {height:25.2px!important;}
 .machine > .performance-view .timeline-lane-controls button,.machine > .performance-view .timeline-lane-controls input {height:20px!important;font-size:12px!important;}
 .machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter,.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:100px;}
+
+/* Side-by-side rotary controls free vertical travel for the faders. */
+.machine > .console-mixer .mix-channel {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:24px 16px 54px 30px minmax(0,1fr);align-items:center;justify-items:center;gap:3px 1px;padding:4px 3px 7px;box-sizing:border-box;}
+.machine > .console-mixer .mix-channel > b,.machine > .console-mixer .mix-name-display,.machine > .console-mixer .mix-switches,.machine > .console-mixer .mix-fader {grid-column:1/-1;}
+.machine > .console-mixer .mix-channel > label {width:100%;min-width:0;font-size:11px;white-space:nowrap;align-self:start;}
+.machine > .console-mixer .mix-fader {height:100%;width:100%;align-items:center;justify-content:center;box-sizing:border-box;}
+.machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:100%;max-height:100%;min-height:0;}
+.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:100%;}
