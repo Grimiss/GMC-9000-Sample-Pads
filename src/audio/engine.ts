@@ -351,10 +351,7 @@ export class Sampler {
       this.pingCache.set(base,{key,buffer:out});}
       prepared=out;
     }
-    source.buffer =
-      prepared ??
-      (p.reverse !== studio.fx.reverse ? this.reversed(p.buffer) : p.buffer);
-    source.buffer=this.colour(source.buffer!,id);
+    source.buffer = this.colour(prepared ?? (p.reverse !== studio.fx.reverse ? this.reversed(p.buffer) : p.buffer), id);
     source.playbackRate.value = p.speed * 2 ** (studio.fx.pitch / 12);
     const gain = c.createGain();
     gain.gain.value = velocity;
