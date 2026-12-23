@@ -7,6 +7,11 @@ export interface Pad {
   speed: number;
   reverse: boolean;
   pingPong?: boolean;
+  sequenceRepeat?: boolean;
+  sequenceLength?: number;
+  sequenceSteps?: boolean[];
+  sequenceRandom?: boolean;
+  sequenceChance?: number;
   character?: "DIGITAL"|"TAPE"|"VINYL";
   characterEra?: "80s"|"90s"|"00s";
   fidelity?: number;
@@ -60,6 +65,10 @@ export const pads: Pad[] = names.map((name, i) => ({
   play: counts[i][0],
   rest: counts[i][1],
   loop: true,
+  mode: "CYCLE",
+  sequenceRepeat: true,
+  sequenceLength: 32,
+  sequenceSteps: defaultSequenceSteps(),
   armed: false,
 }));
 export function randomCounts(random = Math.random) {
@@ -101,7 +110,7 @@ export const settings = (p: Pad): PadSettings => {
 
 /** New performance lanes start fully enabled; each pad owns its own pattern. */
 export function defaultSequenceSteps(): boolean[] {
-  return Array<boolean>(16).fill(true);
+  return Array<boolean>(32).fill(true);
 }
 /** Each ping-pong step contains one complete forward and reverse pass. */
 export function sequenceIntervalDuration(oneWaySeconds: number, pingPong: boolean): number {
@@ -117,4 +126,20 @@ export function copyPingPong(input: Float32Array, output: Float32Array, start: n
     output[j] = input[start + j];
     output[length + j] = input[start + length - 1 - j];
   }
+}
+
+/** Legacy one-shots become a one-step, one-pass sequence when edited. */
+export function sequenceLengthOf(p: Pick<Pad,"sequenceLength"|"mode"|"loop">): number {
+  return Math.max(1,Math.min(32,Math.round((p.mode==="ONE SHOT"||(!p.mode&&!p.loop))?1:(p.sequenceLength??32))));
+}
+export function sequenceRepeats(p: Pick<Pad,"sequenceRepeat"|"mode"|"loop">): boolean {
+  if(p.mode==="ONE SHOT"||(!p.mode&&!p.loop))return false;
+  if(p.mode==="LOOP")return true;
+  return p.sequenceRepeat??true;
+}
+export function useSequence(p: Pad) {
+  p.sequenceLength=sequenceLengthOf(p);
+  p.sequenceRepeat=sequenceRepeats(p);
+  p.mode="CYCLE";
+  p.loop=true;
 }

@@ -367,11 +367,17 @@ export class SongController {
           a.crossfade === b.crossfade &&
           studio.fx.reverse === scene.fx.reverse &&
           modeOf(a) === modeOf(b) &&
+          a.pingPong === b.pingPong &&
+          a.sequenceRepeat === b.sequenceRepeat &&
+          a.sequenceLength === b.sequenceLength &&
+          a.sequenceRandom === b.sequenceRandom &&
+          a.sequenceChance === b.sequenceChance &&
+          JSON.stringify(a.sequenceSteps) === JSON.stringify(b.sequenceSteps) &&
           a.armed &&
           b.armed;
       if (!same) {
         for (const v of engine.voices.filter(
-          (v) => v.owner === "seq" && v.pad === i,
+          (v) => (v.owner === "seq" || v.owner === "step16") && v.pad === i,
         )) {
           v.gain.gain.cancelScheduledValues(at);
           v.gain.gain.setValueAtTime(v.gain.gain.value, at);
@@ -390,7 +396,7 @@ export class SongController {
       }
       if (same) {
         for (const v of engine.voices.filter(
-          (v) => v.owner === "seq" && v.pad === i,
+          (v) => (v.owner === "seq" || v.owner === "step16") && v.pad === i,
         )) {
           v.gain.gain.setTargetAtTime(
             b.level * v.velocity,

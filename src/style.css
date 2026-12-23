@@ -1865,7 +1865,7 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' he
 .machine .seq-row button:not(.seq-step){padding-inline:1px;font-size:10px;}
 
 /* Amber 28 — independent pad sequence editor */
-.machine > .physical-playback{grid-template-rows:repeat(5,minmax(0,1fr));gap:8px;}
+.machine > .physical-playback{grid-template-rows:repeat(4,minmax(0,1fr));gap:10px;}
 .machine > .physical-playback button{min-height:0;font-size:14px;}
 .pad-sequence-dialog{width:min(90vw,1000px);background:#242521;color:#eab044;border:4px solid #55564b;border-radius:12px;padding:20px;}
 .pad-sequence-dialog::backdrop{background:#0007;}
@@ -1953,3 +1953,26 @@ dialog button.popup-close {
 dialog button.popup-close:hover {background:#49453a;color:#fff;}
 dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offset:2px;}
 .sample-menu-close-bar {grid-column:1/-1;display:flex;justify-content:flex-end;}
+
+.sequence-settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 12px;}
+.sequence-settings label{gap:8px;font-size:15px;}
+.sequence-settings input{width:66px;color:#e7d8b8;background:#292923;border:1px solid #82755d;padding:5px;border-radius:4px;}
+.sequence-settings button.lit{background:#292923;color:#ffc044;border:1px solid #b78a38;}
+
+/* Performance view takes the wide top display; waveform controls sit over the mixer. */
+.machine > .performance-view {left:240px;top:12px;width:1150px;height:206px;box-sizing:border-box;padding:8px;}
+.machine > .performance-view b {height:24px;box-sizing:border-box;padding:3px 8px;font-size:16px;}
+.machine > .performance-view canvas {height:156px;cursor:pointer;}
+.machine > .lcd-case {left:240px;top:228px;width:655px;height:260px;box-sizing:border-box;padding:8px;}
+.machine > .lcd-case .lcd {height:234px;width:100%;padding:8px 12px;}
+.machine > .lcd-case .lcd-name {font-size:19px;}
+.machine > .lcd-case #lcd-name {max-width:480px;}
+.machine > .lcd-case .wave-area {height:126px;}
+.machine > .lcd-case #waveform {height:124px;}
+.machine > .lcd-case .character-readout {top:auto;bottom:57px;right:13px;font-size:12px;}
+.machine > .lcd-case .console-mode-readout {position:absolute;left:2px;bottom:49px;white-space:nowrap;font-size:12px;}
+.machine > .lcd-case #status {bottom:34px;font-size:11px;max-width:95%;}
+.machine > .lcd-case .console-tools button {flex:1;min-width:0;}
+.pad-sequence-dialog {width:min(96vw,1280px);max-width:96vw;}
+.machine .pad-sequence-dialog .seq-row {grid-template-columns:24px repeat(32,minmax(0,1fr)) 32px 32px 32px 65px;gap:3px;}
+.machine .pad-sequence-dialog .seq-step.group-start {border-left:2px solid #e6ce93;margin-left:2px;}

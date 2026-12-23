@@ -53,3 +53,42 @@ test("scheduler plays a complete forward/reverse pair, rests, then advances", ()
     assert.equal(e.phase(0)?.audible,true);
   } finally { snapshot.forEach((p,i)=>Object.assign(pads[i],p)); }
 });
+
+test("non-repeating sequence completes its last full step and leaves other pads running",()=>{
+ const snapshot=pads.map(p=>({...p}));
+ try{
+  const e=new Sampler(), context={currentTime:0};
+  e.context=context as unknown as AudioContext;
+  e.status="playing";
+  const scheduled:{id:number;time:number}[]=[];
+  // Observe the actual scheduler's voice calls without audio output hardware.
+  (e as any).voice=(id:number,time:number)=>scheduled.push({id,time});
+  const buffer={duration:1,length:44100,sampleRate:44100} as AudioBuffer;
+  pads.forEach(p=>p.armed=false);
+  Object.assign(pads[0],{buffer,mode:"CYCLE",armed:true,sequenceRepeat:false,sequenceLength:1,pingPong:true,crossfade:0});
+  Object.assign(pads[1],{buffer,mode:"CYCLE",armed:true,sequenceRepeat:true,sequenceLength:1,pingPong:false,crossfade:0});
+  e.sequenceStep=()=>true;
+  e.beginCycle(0,0);e.beginCycle(1,0);e.schedule();
+  assert.equal(pads[0].armed,true);
+  context.currentTime=1;e.schedule();
+  assert.equal(pads[0].armed,true,"ping pong return must finish");
+  context.currentTime=2;e.schedule();
+  assert.equal(pads[0].armed,false);
+  assert.equal(pads[1].armed,true);
+  assert.equal(e.status,"playing");
+  assert.deepEqual(scheduled.filter(v=>v.id===0),[{id:0,time:0}]);
+  assert.deepEqual(scheduled.filter(v=>v.id===1).map(v=>v.time),[0,1,2]);
+ }finally{snapshot.forEach((p,i)=>Object.assign(pads[i],p));}
+});
+
+test("Studio pedal send blends dry and pedal feeds without doubling bypass audio",()=>{
+ const e=new Sampler();e.context={currentTime:0} as AudioContext;
+ const param=()=>({value:0,setTargetAtTime(v:number){this.value=v;}});
+ const dry=param(),send=param(),gain=param(),pan=param();
+ e.channels=[{gain:{gain},pan:{pan},meter:{},send:{gain:send},dry:{gain:dry}} as unknown as Sampler["channels"][number]];
+ e.pedalSendDestination={} as AudioNode;
+ e.sends[0]=.4;e.mix(0);
+ assert.equal(send.value,.4);assert.equal(dry.value,.6);
+ e.sends[0]=1;e.mix(0);assert.equal(dry.value,0);assert.equal(send.value,1);
+ e.pedalSendDestination=null;e.mix(0);assert.equal(dry.value,1);
+});

@@ -1,6 +1,6 @@
 import { renderPad } from "../audio/region";
 import { SongController } from "./song";
-import { pads, settings, type Pad } from "../state";
+import { pads, settings, type Pad, sequenceRepeats, useSequence } from "../state";
 import { engine } from "../audio/engine";
 import { audioInput, AudioInput } from "../audio/input";
 import { wavBytes, captureProject } from "../project";
@@ -86,7 +86,7 @@ export class StudioUI {
       )
       .join(
         "",
-      )}<label>MODE <select id="v2-mode"><option>ONE SHOT</option><option>LOOP</option><option>CYCLE</option></select></label><label>RETRIGGER <select id="v2-retrigger"><option value="layer">OVERLAP</option><option value="replace">REPLACE</option></select></label></div><button id="v2-reverse">REVERSE SAMPLE</button><button id="edit-audition">AUDITION</button><button id="edit-undo">UNDO</button><button id="edit-redo">REDO</button><p>Pitch/stretch use cached granular overlap-add: creative texture, not transparent studio time stretching. SPEED retains its original rate/pitch behavior. Fades and crossfade values are seconds. Start/end are normalized loop points.</p></div><div id="v2-play" class="v2-section"><h3>CHARACTER & PERFORMANCE EFFECTS</h3><div class="v2-grid">${[
+      )}<label>REPEAT <select id="v2-mode"><option value="ON">ON</option><option value="OFF">OFF</option></select></label><label>RETRIGGER <select id="v2-retrigger"><option value="layer">OVERLAP</option><option value="replace">REPLACE</option></select></label></div><button id="v2-reverse">REVERSE SAMPLE</button><button id="edit-audition">AUDITION</button><button id="edit-undo">UNDO</button><button id="edit-redo">REDO</button><p>Pitch/stretch use cached granular overlap-add: creative texture, not transparent studio time stretching. SPEED retains its original rate/pitch behavior. Fades and crossfade values are seconds. Start/end are normalized loop points.</p></div><div id="v2-play" class="v2-section"><h3>CHARACTER & PERFORMANCE EFFECTS</h3><div class="v2-grid">${[
       ["characterAmount", 0, 1, 0.01],
       ["bandwidth", 500, 22000, 10],
       ["saturation", 0, 1, 0.01],
@@ -221,15 +221,10 @@ export class StudioUI {
     this.el("v2-mode").onchange = () => {
       app.checkpoint();
       const p = pads[app.selected()];
-      p.mode = this.input("v2-mode").value as Pad["mode"];
-      if (p.mode !== "CYCLE") p.pingPong = false;
-      p.loop = p.mode !== "ONE SHOT";
-      if (p.mode === "LOOP" && p.crossfade === undefined) p.crossfade = 0.005;
-      if (!p.loop) {
-        engine.cancel(p.id);
-        p.armed = false;
-      }
-      engine.changed(p.id);
+      const legacy=modeOf(p)!=="CYCLE";
+      useSequence(p);
+      engine.setSequenceRepeat(p.id,this.input("v2-mode").value==="ON");
+      if(legacy)engine.changed(p.id);
       this.changed();
     };
     this.el("v2-retrigger").onchange = () => {
@@ -435,7 +430,7 @@ export class StudioUI {
         (p as unknown as Record<string, unknown>)[key] ??
           (padDefaults as unknown as Record<string, unknown>)[key],
       );
-    this.input("v2-mode").value = modeOf(p);
+    this.input("v2-mode").value = sequenceRepeats(p)?"ON":"OFF";
     this.input("v2-retrigger").value = p.retrigger ?? "layer";
     this.refreshFX();
     this.draw();
@@ -557,8 +552,13 @@ export class StudioUI {
         start: 0,
         end: 1,
         armed: false,
-        mode: "ONE SHOT",
-        loop: false,
+        mode: "CYCLE",
+        loop: true,
+        sequenceRepeat: false,
+        sequenceLength: 1,
+        sequenceSteps: Array<boolean>(32).fill(true),
+        sequenceRandom: false,
+        pingPong: false,
       });
       this.app.select(this.destination);
       this.changed();

@@ -28,9 +28,9 @@ test("random ranges include exact lower and upper limits", () => {
   }
 });
 
-test("each fresh pad has sixteen independent enabled steps", () => {
+test("each fresh pad has thirty-two independent enabled steps", () => {
   const a=defaultSequenceSteps(), b=defaultSequenceSteps();
-  assert.equal(a.length,16);
+  assert.equal(a.length,32);
   assert.ok(a.every(Boolean));
   a[1]=false;
   assert.equal(b[1],true);

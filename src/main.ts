@@ -14,6 +14,9 @@ import {
   pads,
   randomCounts,
   defaultSequenceSteps,
+  sequenceLengthOf,
+  sequenceRepeats,
+  useSequence,
   pingPongPosition,
   settings,
   type Pad,
@@ -62,7 +65,7 @@ function render() {
   const p = pads[selected];
   $("#lcd-number").textContent = String(selected + 1).padStart(2, "0");
   $("#lcd-name").textContent = p.name;
-  $("#loop").textContent = modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p);
+  $("#loop").textContent = "SEQUENCE";
   $<HTMLInputElement>("#play-count").value = String(p.play);
   $<HTMLInputElement>("#rest-count").value = String(p.rest);
   for (const key of ["start", "end", "speed", "stretch"] as const) {
@@ -276,21 +279,7 @@ for (const key of ["play", "rest"] as const) {
     render();
   };
 }
-$("#loop").onclick = () => {
-  checkpoint();
-  const p = pads[selected],
-    modes = ["ONE SHOT", "LOOP", "CYCLE"] as const;
-  p.mode = modes[(modes.indexOf(modeOf(p)) + 1) % 3];
-  if (p.mode !== "CYCLE") p.pingPong = false;
-  p.loop = p.mode !== "ONE SHOT";
-  if (p.mode === "LOOP" && p.crossfade === undefined) p.crossfade = 0.01;
-  if (!p.loop) {
-    engine.cancel(selected);
-    p.armed = false;
-  }
-  engine.changed(selected);
-  render();
-};
+$("#loop").onclick = () => openPadSequence(selected);
 for (const key of ["start", "end", "speed", "stretch"] as const) {
   $("#" + key).onpointerdown = () => checkpoint();
   $("#" + key).oninput = () => {
@@ -607,7 +596,7 @@ setInterval(() => {
       engine.playbackPosition(id)!==undefined && engine.context?.state==="running",
     );
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
-    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
+    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":sequenceRepeats(p)?"REPEAT":"PLAY ONCE"):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
       ? (audioInput.recording && recordPad === id ? "RECORDING · TAP TO FINISH" : "TAP TO RECORD")
       : !p.armed
@@ -1050,25 +1039,25 @@ wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();
 wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));if(fadeDrag==="start"||fadeDrag==="end"){const raw=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));p[fadeDrag]=fadeDrag==="start"?Math.min(p.end-.001,raw):Math.max(p.start+.001,raw);}else p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
-const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><canvas width="1000" height="250"></canvas>';machine.append(timeline);
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas>';machine.append(timeline);
 const tc=timeline.querySelector("canvas")!,tx=tc.getContext("2d")!;
 const mixer=document.createElement("section");mixer.className="console-mixer";machine.append(mixer);
 const meters: HTMLMeterElement[]=[];
 for(let id=0;id<9;id++){
  const ch=document.createElement("div");ch.className="mix-channel";ch.innerHTML='<b>'+String(id+1).padStart(2,"0")+'</b><label>PAN<input aria-label="Pan" type="range" min="-1" max="1" step=".01" value="0"></label><label>FX<input aria-label="FX send" type="range" min="0" max="1" step=".01" value="0"></label><div class="mix-switches"><button>M</button><button>S</button></div><div class="mix-fader"><input aria-label="Level" type="range" min="0" max="1" step=".01" value=".75"><meter min="0" max="1" value="0"></meter></div>';
  mixer.append(ch);const [pan,send,level]=Array.from(ch.querySelectorAll("input"));const [mute,solo]=Array.from(ch.querySelectorAll("button"));meters.push(ch.querySelector("meter")!);
- pan.oninput=()=>{pads[id].pan=Number(pan.value);engine.mix(id);};send.oninput=()=>{engine.sends[id]=Number(send.value);engine.mix(id);};level.oninput=()=>engine.level(id,Number(level.value));
+ pan.oninput=()=>{pads[id].pan=Number(pan.value);engine.mix(id);};send.title="FX send · local effects when standalone; Pedalboard A in Sound Factory Studio";send.oninput=()=>{engine.sends[id]=Number(send.value);engine.mix(id);};level.oninput=()=>engine.level(id,Number(level.value));
  mute.onclick=()=>{engine.muted.has(id)?engine.muted.delete(id):engine.muted.add(id);mute.classList.toggle("lit",engine.muted.has(id));engine.mix(id);};
  solo.onclick=()=>{engine.soloed.has(id)?engine.soloed.delete(id):engine.soloed.add(id);solo.classList.toggle("lit",engine.soloed.has(id));pads.forEach(p=>engine.mix(p.id));};
 }
 const meterData=new Float32Array(256);
 setInterval(()=>{
- const now=engine.context?.currentTime??0;tx.clearRect(0,0,1000,250);tx.font="13px monospace";tx.fillStyle="#d8c49b";tx.fillText("START",48,13);tx.fillText("PLAYHEAD",475,13);tx.fillText("END",960,13);
+ const now=engine.context?.currentTime??0;tx.clearRect(0,0,1400,250);tx.font="bold 16px monospace";tx.fillStyle="#d8c49b";for(let g=0;g<4;g++){const label=String(g*8+1).padStart(2,"0")+"–"+String(g*8+8).padStart(2,"0");tx.fillText(label,50+(g+.5)*1340/4-tx.measureText(label).width/2,15);}
  for(let id=0;id<9;id++){
- const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
+ const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
- const x=48,z=990,w=z-x;
- if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<16;k++){const a=x+k*w/16;tx.fillStyle=k<lane.length&&lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/16-3,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/16-3),y+2,2,18);}}}else{
+ const x=50,z=1390,w=z-x;
+ if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k<lane.length&&lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/32-3,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/32-3),y+2,2,18);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1086,6 +1075,7 @@ setInterval(()=>{
  const ch=engine.channels[id];if(ch){ch.meter.getFloatTimeDomainData(meterData);let peak=0;for(const x of meterData)peak=Math.max(peak,Math.abs(x));meters[id].value=Math.min(1,peak);} 
  const el=document.querySelector('[data-pad="'+id+'"] .pad-state');
  }
+ for(let g=1;g<4;g++){const x=50+g*1340/4-1;tx.strokeStyle="#b49b69";tx.lineWidth=1.5;tx.beginPath();tx.moveTo(x,18);tx.lineTo(x,244);tx.stroke();}
 },80);
 
 /* Amber 10: contextual sample actions and compact performance navigation. */
@@ -1102,10 +1092,10 @@ proxy("NORMALISE","normalise");proxy("TRIM SILENCE","silence");proxy("AUTO-CHOP"
 action("MAKE MONO",()=>safely(async()=>{const p=pads[selected],b=p.buffer;if(!b||b.numberOfChannels===1)return;await engine.init();const out=engine.context.createBuffer(1,b.length,b.sampleRate),d=out.getChannelData(0);for(let c=0;c<b.numberOfChannels;c++){const src=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=src[i]/b.numberOfChannels;}checkpoint();p.buffer=out;engine.changed(selected);render();}));
 proxy("BOUNCE / RESAMPLE","front-resample");proxy("EXPORT","front-export");proxy("IMPORT","front-import");proxy("COPY","copy");proxy("PASTE","paste");proxy("UNDO","undo");proxy("REDO","redo");proxy("DELETE SAMPLE","clear");proxy("OVERDUB","overdub");
 const modesBar=document.createElement("div");modesBar.className="sample-modes";
-for(const mode of ["ONE SHOT","LOOP","CYCLE"] as const){const b=document.createElement("button");b.textContent=mode==="CYCLE"?"SEQUENCE":mode;b.dataset.mode=mode;b.onclick=()=>{if(mode==="CYCLE"){editDialog.close();openPadSequence(selected);return;}checkpoint();const p=pads[selected];engine.cancel(selected);p.armed=false;p.mode=mode;p.pingPong=false;p.loop=mode!=="ONE SHOT";render();refreshMode();};modesBar.append(b);}
+for(const label of ["SEQUENCE","REPEAT","PING PONG","REVERSE"]){const b=document.createElement("button");b.textContent=label;b.dataset.action=label;b.onclick=()=>{if(label==="SEQUENCE"){editDialog.close();openPadSequence(selected);}else changePlayback(label);};modesBar.append(b);}
 const cross=document.createElement("label");cross.className="crossfade-setting";cross.innerHTML='X-FADE (s) <input type="number" min="0" max="10" step=".001" value="0">';const crossInput=cross.querySelector("input")!;crossInput.onchange=()=>{checkpoint();pads[selected].crossfade=Math.max(0,Math.min(10,Number(crossInput.value)||0));engine.changed(selected);};
 editorContent.prepend(modesBar,cross);
-function refreshMode(){const p=pads[selected],mode=seqMode?"ONE SHOT":modeOf(p);modesBar.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.dataset.mode===mode));cyclePanel.classList.toggle("expanded",false);cross.hidden=mode==="ONE SHOT";if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??.01);}
+function refreshMode(){const p=pads[selected];modesBar.querySelectorAll("button").forEach(b=>refreshPlaybackButton(b,p));cyclePanel.classList.toggle("expanded",false);cross.hidden=false;if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??.01);}
 setInterval(()=>{if(editDialog.open)refreshMode();},120);
 const nav=document.createElement("div");nav.className="performance-nav";machine.append(nav);
 for(const [label,id] of [["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
@@ -1119,7 +1109,7 @@ document.querySelectorAll<HTMLElement>(".mix-channel label").forEach(label=>{
  const update=()=>dial.style.setProperty("--angle",((Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*270-135)+"deg");input.addEventListener("input",update);update();
 });
 const modeReadout=document.createElement("span");modeReadout.className="console-mode-readout";toolsBar.prepend(modeReadout);
-setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p);},150);
+setInterval(()=>{const p=pads[selected];modeReadout.textContent=sequenceRepeats(p)?"SEQUENCE · REPEAT":"SEQUENCE · ONCE";},150);
 
 /* Amber 12: integrate screen controls into the bezel. */
 lcd.querySelector(".lcd")!.append(toolsBar);
@@ -1127,16 +1117,41 @@ lcd.querySelector(".lcd")!.append(toolsBar);
 $("#stop").textContent="STOP ALL";
 
 const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";machine.append(playbackPanel);
-for(const label of ["ONE SHOT","LOOP","SEQUENCE","PING PONG","REVERSE"]){
- const b=document.createElement("button");b.textContent=label;playbackPanel.append(b);
- b.onclick=()=>{if(label==="SEQUENCE"){openPadSequence(selected);return;}checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.pingPong=false;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong){p.reverse=false;p.mode="CYCLE";p.loop=true;}engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
+function refreshPlaybackButton(b:HTMLButtonElement,p:Pad){
+ const label=b.dataset.action??b.textContent;
+ const on=label==="REPEAT"?sequenceRepeats(p):label==="PING PONG"?!!p.pingPong:label==="REVERSE"?p.reverse:false;
+ b.classList.toggle("lit",on);
+ if(label!=="SEQUENCE")b.setAttribute("aria-pressed",String(on));
 }
-setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",modeOf(p)==="CYCLE",!!p.pingPong,p.reverse][i]));},100);
-
+function changePlayback(label:string){
+ checkpoint();const p=pads[selected],legacy=modeOf(p)!=="CYCLE";
+ useSequence(p);
+ if(label==="REPEAT"){engine.setSequenceRepeat(selected,!sequenceRepeats(p));if(legacy)engine.changed(selected);}
+ else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong)p.reverse=false;engine.changed(selected);}
+ else if(label==="REVERSE"){p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}
+ render();
+}
+for(const label of ["SEQUENCE","REPEAT","PING PONG","REVERSE"]){
+ const b=document.createElement("button");b.textContent=label;b.dataset.action=label;playbackPanel.append(b);
+ b.onclick=()=>{if(label==="SEQUENCE")openPadSequence(selected);else changePlayback(label);};
+ refreshPlaybackButton(b,pads[selected]);
+}
+setInterval(()=>{playbackPanel.querySelectorAll("button").forEach(b=>refreshPlaybackButton(b,pads[selected]));},100);
 
 /* Amber 21: dual performance and independent step sequencer */
 
-const lanes=Array.from({length:9},()=>({steps:defaultSequenceSteps(),rnd:false,chance:50,renew:false,length:16,next:0,index:0,marks:[] as {time:number,step:number,duration:number}[]}));
+const fallbackSteps=defaultSequenceSteps();
+const lanes=Array.from({length:9},(_,id)=>({
+ get steps(){const steps=pads[id].sequenceSteps;if(!steps)return fallbackSteps;return steps.length===32?steps:[...steps,...fallbackSteps.slice(steps.length)];},
+ set steps(steps:boolean[]){pads[id].sequenceSteps=steps;},
+ get rnd(){return pads[id].sequenceRandom??false;},
+ set rnd(value:boolean){pads[id].sequenceRandom=value;},
+ get chance(){return pads[id].sequenceChance??50;},
+ set chance(value:number){pads[id].sequenceChance=value;},
+ get length(){return sequenceLengthOf(pads[id]);},
+ set length(value:number){pads[id].sequenceLength=value;},
+ marks:[] as {time:number,step:number,duration:number}[]
+}));
 const seqHeader=document.createElement("div");seqHeader.className="seq-header";
 seqHeader.innerHTML='<button>PERFORMANCE</button><button>SEQ-16</button><span class="seq-controls"><button>PLAY</button><button>STOP</button><span> SAMPLE TIME</span></span>';
 timeline.prepend(seqHeader);
@@ -1146,33 +1161,37 @@ const seqControls=seqHeader.querySelector<HTMLElement>(".seq-controls")!;
 const seqGrid=document.createElement("div");seqGrid.className="seq-grid";timeline.append(seqGrid);
 const laneButtons:HTMLButtonElement[][]=[];
 const randomButtons:HTMLButtonElement[]=[];
-function fillLane(id:number,mode:"all"|"clear"|"random",renewing=false){const lane=lanes[id];lane.steps.forEach((_,j)=>{lane.steps[j]=j<lane.length&&(mode==="all"||(mode==="random"&&Math.random()*100<lane.chance));laneButtons[id][j].classList.toggle("on",lane.steps[j]);});if(!renewing)engine.invalidateSequenceSteps(id);}
-function setRandom(id:number,on:boolean){lanes[id].rnd=on;lanes[id].renew=false;randomButtons[id].classList.toggle("lit",on);}
+function fillLane(id:number,mode:"all"|"clear"|"random",renewing=false){const lane=lanes[id];lane.steps=lane.steps.map((_,j)=>j<lane.length&&(mode==="all"||(mode==="random"&&Math.random()*100<lane.chance)));laneButtons[id].forEach((b,j)=>b.classList.toggle("on",lane.steps[j]));if(!renewing){engine.invalidateSequenceSteps(id);midiEditor?.changed();}}
+function setRandom(id:number,on:boolean){lanes[id].rnd=on;randomButtons[id].classList.toggle("lit",on);midiEditor?.changed();}
 
 for(let id=0;id<9;id++){
  const lane=lanes[id],row=document.createElement("div");row.className="seq-row";seqGrid.append(row);
  const number=document.createElement("button");number.textContent=String(id+1).padStart(2,"0");row.append(number);
- number.onclick=()=>{const n=prompt("Sequence length (1–16)",String(lane.length));if(n===null)return;lane.length=Math.max(1,Math.min(16,Math.round(Number(n)||16)));lane.index%=lane.length;engine.invalidateSequenceSteps(id);};
+ number.title="Selected pad";number.disabled=true;
  const buttons:HTMLButtonElement[]=[];laneButtons.push(buttons);
- for(let j=0;j<16;j++){const b=document.createElement("button");b.className="seq-step";b.classList.toggle("on",lane.steps[j]);b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
+ for(let j=0;j<32;j++){const b=document.createElement("button");b.className="seq-step";if(j>0&&j%8===0)b.classList.add("group-start");b.classList.toggle("on",lane.steps[j]);b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
  const all=document.createElement("button");all.textContent="ALL";all.onclick=()=>{setRandom(id,false);fillLane(id,"all");};row.append(all);
  const rnd=document.createElement("button");rnd.textContent="RND";randomButtons.push(rnd);rnd.onclick=()=>{setRandom(id,!lane.rnd);if(lane.rnd)fillLane(id,"random");};row.append(rnd);
  const clr=document.createElement("button");clr.textContent="CLR";clr.onclick=()=>{setRandom(id,false);fillLane(id,"clear");};row.append(clr);
  const dial=document.createElement("label");dial.className="seq-chance";dial.innerHTML='<span class="seq-knob"><i></i><input aria-label="Chance" type="range" min="0" max="100" value="50"></span><output>50%</output>';row.append(dial);
- const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");};dial.style.setProperty("--angle","0deg");
+ const input=dial.querySelector("input")!;input.oninput=()=>{lane.chance=Number(input.value);dial.querySelector("output")!.textContent=input.value+"%";dial.style.setProperty("--angle",(lane.chance*2.7-135)+"deg");midiEditor?.changed();};dial.style.setProperty("--angle","0deg");
 }
 const sequenceDialog=document.createElement("dialog");sequenceDialog.className="pad-sequence-dialog";machine.append(sequenceDialog);
 const sequenceTitle=document.createElement("h3");sequenceDialog.append(sequenceTitle);
-const closeSequence=document.createElement("button");closeSequence.textContent="CLOSE";closeSequence.onclick=()=>sequenceDialog.close();sequenceDialog.append(closeSequence,seqGrid);
+const sequenceControls=document.createElement("div");sequenceControls.className="sequence-settings";sequenceControls.innerHTML='<label>SEQUENCE LENGTH <input type="number" min="1" max="32" step="1" value="32" aria-label="Sequence length"></label><button type="button" data-action="REPEAT">REPEAT</button>';
+const lengthInput=sequenceControls.querySelector("input")!,sequenceRepeatButton=sequenceControls.querySelector("button")!;
+lengthInput.onchange=()=>{checkpoint();const n=Math.max(1,Math.min(32,Math.round(Number(lengthInput.value)||32)));lanes[selected].length=n;lengthInput.value=String(n);engine.invalidateSequenceSteps(selected);engine.changed(selected);render();};
+sequenceRepeatButton.onclick=()=>{changePlayback("REPEAT");refreshPlaybackButton(sequenceRepeatButton,pads[selected]);};
+const closeSequence=document.createElement("button");closeSequence.textContent="CLOSE";closeSequence.onclick=()=>sequenceDialog.close();sequenceDialog.append(sequenceControls,closeSequence,seqGrid);
 seqHeader.remove();seqGrid.hidden=false;
-function openPadSequence(id:number){select(id);const p=pads[id];if(modeOf(p)!=="CYCLE"){checkpoint();engine.cancel(id);p.mode="CYCLE";p.loop=true;p.armed=false;render();}sequenceTitle.textContent="PAD "+String(id+1).padStart(2,"0")+" — SEQUENCE";Array.from(seqGrid.children).forEach((row,i)=>(row as HTMLElement).hidden=i!==id);if(!sequenceDialog.open)sequenceDialog.showModal();}
+function openPadSequence(id:number){select(id);const p=pads[id];if(modeOf(p)!=="CYCLE"){checkpoint();useSequence(p);engine.changed(id);render();}lengthInput.value=String(lanes[id].length);refreshPlaybackButton(sequenceRepeatButton,p);sequenceTitle.textContent="PAD "+String(id+1).padStart(2,"0")+" — SEQUENCE";Array.from(seqGrid.children).forEach((row,i)=>(row as HTMLElement).hidden=i!==id);if(!sequenceDialog.open)sequenceDialog.showModal();}
 engine.sequenceStep=(id,n)=>{const lane=lanes[id],j=n%lane.length;if(n>0&&j===0&&lane.rnd)fillLane(id,"random",true);return lane.steps[j];};
 engine.sequenceReset=id=>{lanes[id].marks=[];};
 function startSteps(){return engine.play();}
 function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
-setInterval(()=>{if(!engine.context)return;const now=engine.context.currentTime;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});},25);
-tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250;const id=Math.floor((y-20)/25);if(id>=0&&id<9&&modeOf(pads[id])==="CYCLE")openPadSequence(id);});
-function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps[j]=value;b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));}
+setInterval(()=>{const now=engine.context?.currentTime??0;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);b.classList.toggle("on",j<lane.length&&lane.steps[j]);});randomButtons[id].classList.toggle("lit",lane.rnd);});if(sequenceDialog.open)refreshPlaybackButton(sequenceRepeatButton,pads[selected]);},25);
+tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50||modeOf(pads[id])!=="CYCLE"){openPadSequence(id);return;}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
+function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps=lane.steps.map((on,i)=>i===j?value:on);b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));midiEditor?.changed();}
 let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
 seqGrid.addEventListener("pointermove",e=>{if(e.pointerId!==paintPointer)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLButtonElement>(".seq-step");if(b&&seqGrid.contains(b))paintStep(b,paintValue);});

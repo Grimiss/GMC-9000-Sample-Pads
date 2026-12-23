@@ -1,7 +1,7 @@
 import { preparedRegion } from "./region.ts";
 import { modeOf, cycleAllowed, studio, type FXState } from "../v2/model.ts";
 import { createEffects } from "./effects.ts";
-import { pads, regionDuration, phaseAt, sequenceIntervalDuration, pingPongPosition, copyPingPong } from "../state.ts";
+import { pads, regionDuration, phaseAt, sequenceIntervalDuration, pingPongPosition, copyPingPong, sequenceLengthOf, sequenceRepeats } from "../state.ts";
 interface Voice {
   source: AudioBufferSourceNode;
   gain: GainNode;
@@ -16,10 +16,12 @@ interface Voice {
 }
 /** AudioContext time is the sole transport clock. The timer only fills a look-ahead queue. */
 export class Sampler {
-  channels: {gain: GainNode; pan: StereoPannerNode; meter: AnalyserNode; send: GainNode}[] = [];
+  channels: {gain: GainNode; pan: StereoPannerNode; meter: AnalyserNode; send: GainNode; dry?:GainNode}[] = [];
   muted = new Set<number>();
   soloed = new Set<number>();
   sends = Array(9).fill(0) as number[];
+  /** Set by the shared-context Studio adapter before building the pad mixer. */
+  pedalSendDestination: AudioNode | null = null;
   context!: AudioContext;
   master!: GainNode;
   crusher!: AudioWorkletNode;
@@ -54,10 +56,15 @@ export class Sampler {
   }
   async stopAndDisarm(){await this.stop();for(const p of pads)p.armed=false;}
 
-  overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,boolean>}>();
+  overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,boolean>,endIndex?:number}>();
   sequenceMarks = new Map<number,{time:number,index:number,duration:number,audible:boolean}[]>();
   /** Edits affect the next unscheduled step without resetting the running sample. */
   invalidateSequenceSteps(id:number) { this.overlapClock.get(id)?.decisions.clear(); }
+  setSequenceRepeat(id:number,repeat:boolean) {
+    pads[id].sequenceRepeat=repeat;
+    const clock=this.overlapClock.get(id);
+    if(clock){clock.endIndex=undefined;clock.decisions.clear();}
+  }
   sequenceStep: ((id:number,index:number)=>boolean)|null=null;
   sequenceReset: ((id:number)=>void)|null=null;
   private pingCache = new WeakMap<AudioBuffer, {key:string,buffer:AudioBuffer}>();
@@ -139,7 +146,16 @@ export class Sampler {
     this.limiter.connect(this.output);
     this.output.connect(c.destination);
     Object.assign(this, createEffects(c, this.filter, this.master));
-    this.channels = pads.map(p => { const gain=c.createGain(), pan=c.createStereoPanner(), meter=c.createAnalyser(), send=c.createGain(); gain.gain.value=p.level; pan.pan.value=p.pan??0; meter.fftSize=256; send.gain.value=0; gain.connect(pan); pan.connect(meter); meter.connect(this.crusher); meter.connect(send); send.connect(this.delay); send.connect(this.convolver); return {gain,pan,meter,send}; });
+    this.channels = pads.map(p => {
+      const gain=c.createGain(),pan=c.createStereoPanner(),meter=c.createAnalyser(),send=c.createGain(),dry=c.createGain();
+      const amount=this.sends[p.id]??0;
+      gain.gain.value=p.level;pan.pan.value=p.pan??0;meter.fftSize=256;
+      send.gain.value=amount;dry.gain.value=this.pedalSendDestination?1-amount:1;
+      gain.connect(pan);pan.connect(meter);meter.connect(dry);dry.connect(this.crusher);meter.connect(send);
+      if(this.pedalSendDestination)send.connect(this.pedalSendDestination);
+      else{send.connect(this.delay);send.connect(this.convolver);}
+      return {gain,pan,meter,send,dry};
+    });
     this.setFX(studio.fx);
     this.degrade(c.sampleRate, 24);
     this.timer = window.setInterval(() => this.schedule(), 25);
@@ -505,13 +521,21 @@ export class Sampler {
       if((modeOf(p)==="CYCLE"&&this.sequenceStep)||(modeOf(p)==="LOOP"&&!p.pingPong)){
         const sequence=modeOf(p)==="CYCLE",rate=p.speed*2**(studio.fx.pitch/12),x=p.pingPong?0:Math.min(d/4,Math.max(0,p.crossfade??.01)/rate);
         let clock=this.overlapClock.get(p.id);if(!clock){clock={time:origin,index:0,previous:false,decisions:new Map()};this.overlapClock.set(p.id,clock);}
-        const active=(n:number)=>{if(!sequence)return true;if(!clock!.decisions.has(n))clock!.decisions.set(n,this.sequenceStep!(p.id,n));return clock!.decisions.get(n)!;};
-        let guard=0;while(clock.time<now+.12&&guard++<128){
+        const length=sequenceLengthOf(p);
+        if(sequence&&!sequenceRepeats(p))clock.endIndex??=Math.max(length,Math.ceil(clock.index/length)*length);
+        else clock.endIndex=undefined;
+        const limit=clock.endIndex??Infinity;
+        const active=(n:number)=>{if(n>=limit)return false;if(!sequence)return true;if(!clock!.decisions.has(n))clock!.decisions.set(n,this.sequenceStep!(p.id,n));return clock!.decisions.get(n)!;};
+        let guard=0;while(clock.index<limit&&clock.time<now+.12&&guard++<128){
           const n=clock.index,on=active(n),next=x>0&&active(n+1),overlap=on&&next?x:0,span=d-overlap,t=clock.time;
           const marks=this.sequenceMarks.get(p.id)??[];marks.push({time:t,index:n,duration:span,audible:on});while(marks.length>2&&marks[1].time<=now)marks.shift();this.sequenceMarks.set(p.id,marks);
           if(on&&t>=now-.025)this.voice(p.id,Math.max(t,now),0,sequence?"step16":"seq",1,undefined,false,{attack:clock.previous&&x>0?x:(p.fadeIn??0)/rate,release:next?x:(p.fadeOut??0)/rate,crossIn:clock.previous&&x>0,crossOut:next&&x>0});
           clock.previous=on;clock.index++;clock.time+=span;clock.decisions.delete(n);
-        }continue;
+        }
+        // Keep the pad armed through its last full step (including rests).
+        // Never stop the shared audio transport or other pads at this boundary.
+        if(clock.index>=limit&&now>=clock.time){p.armed=false;this.origins.delete(p.id);this.next.delete(p.id);this.overlapClock.delete(p.id);this.sequenceMarks.delete(p.id);}
+        continue;
       }
       if (modeOf(p) === "LOOP") {
         if (
@@ -653,7 +677,7 @@ export class Sampler {
         0.01,
       );
   }
-  mix(id: number) { const ch=this.channels[id]; if(!ch)return; const t=this.context.currentTime; ch.gain.gain.setTargetAtTime(this.muted.has(id)||(this.soloed.size>0&&!this.soloed.has(id))?0:pads[id].level,t,.01); ch.pan.pan.setTargetAtTime(pads[id].pan??0,t,.01); ch.send.gain.setTargetAtTime(this.sends[id],t,.01); }
+  mix(id: number) { const ch=this.channels[id]; if(!ch)return; const t=this.context.currentTime; ch.gain.gain.setTargetAtTime(this.muted.has(id)||(this.soloed.size>0&&!this.soloed.has(id))?0:pads[id].level,t,.01); ch.pan.pan.setTargetAtTime(pads[id].pan??0,t,.01); const send=Math.max(0,Math.min(1,this.sends[id]??0));ch.send.gain.setTargetAtTime(send,t,.01);ch.dry?.gain.setTargetAtTime(this.pedalSendDestination?1-send:1,t,.01); }
   level(id: number, v: number) {
     pads[id].level = v;
     this.mix(id);

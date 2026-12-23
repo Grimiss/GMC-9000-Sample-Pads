@@ -26,7 +26,7 @@ try {
           els.map((e) => e.dataset.trigger).join(",") === "6,7,8,3,4,5,0,1,2",
       ),
   );
-  check("All nine performance lanes start fully enabled",await page.locator(".seq-step.on").count()===144);
+  check("All nine performance lanes start fully enabled",await page.locator(".seq-step.on").count()===288);
   // Real mono and stereo PCM WAVs, with distinct durations and pitches.
   function wav(seconds, channels = 1) {
     const rate = 44100,
