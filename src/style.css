@@ -2097,3 +2097,23 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine > .console-mixer .mix-fader {flex:0 0 116px;height:116px;min-height:116px;max-height:116px;margin-top:auto; padding:0;align-items:center;}
 .machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:116px;min-height:116px;max-height:116px;}
 .machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:116px;}
+
+/* Compact displays, taller mixer, vertically stacked small rotary controls. */
+.machine > .performance-view {height:268px;}
+.machine > .performance-view .timeline-track,.machine > .performance-view .timeline-track canvas {height:218px;}
+.machine > .performance-view .timeline-lengths {height:218px!important;grid-template-rows:17.44px repeat(9,21.8px)!important;}
+.machine > .performance-view .timeline-lane-controls {height:21.8px!important;}
+.machine > .performance-view .timeline-lane-controls button,.machine > .performance-view .timeline-lane-controls input {height:17px!important;}
+.machine > .lcd-case {top:290px;height:194px;}
+.machine > .lcd-case .lcd {height:168px;}
+.machine > .lcd-case .wave-area {height:61px;}
+.machine > .lcd-case #waveform {height:59px;}
+.machine > .console-mixer {top:494px;height:330px;}
+.machine > .console-mixer .mix-rotaries {flex-direction:column!important;align-items:center!important;gap:3px!important;}
+.machine > .console-mixer .mix-rotaries label {width:100%!important;flex:none!important;white-space:nowrap;font-size:11px;gap:1px;}
+.machine > .console-mixer .mix-dial {width:27px;height:27px;}
+.machine > .console-mixer .mix-dial i {inset:3px;}
+.machine > .console-mixer .mix-dial i:after {height:7px;width:2px;}
+.machine > .console-mixer .mix-fader {flex:0 0 145px;height:145px;min-height:145px;max-height:145px;}
+.machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:145px;min-height:145px;max-height:145px;}
+.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:145px;}
