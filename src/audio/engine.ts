@@ -22,6 +22,7 @@ export class Sampler {
   sends = Array(9).fill(0) as number[];
   /** Set by the shared-context Studio adapter before building the pad mixer. */
   pedalSendDestination: AudioNode | null = null;
+  pedalSendMaster: GainNode | null = null;
   context!: AudioContext;
   master!: GainNode;
   crusher!: AudioWorkletNode;
@@ -146,13 +147,14 @@ export class Sampler {
     this.limiter.connect(this.output);
     this.output.connect(c.destination);
     Object.assign(this, createEffects(c, this.filter, this.master));
+    if(this.pedalSendDestination){this.pedalSendMaster=c.createGain();this.pedalSendMaster.gain.value=this.master.gain.value;this.pedalSendMaster.connect(this.pedalSendDestination);}
     this.channels = pads.map(p => {
       const gain=c.createGain(),pan=c.createStereoPanner(),meter=c.createAnalyser(),send=c.createGain(),dry=c.createGain();
       const amount=this.sends[p.id]??0;
       gain.gain.value=p.level;pan.pan.value=p.pan??0;meter.fftSize=256;
       send.gain.value=amount;dry.gain.value=this.pedalSendDestination?1-amount:1;
       gain.connect(pan);pan.connect(meter);meter.connect(dry);dry.connect(this.crusher);meter.connect(send);
-      if(this.pedalSendDestination)send.connect(this.pedalSendDestination);
+      if(this.pedalSendMaster)send.connect(this.pedalSendMaster);
       else{send.connect(this.delay);send.connect(this.convolver);}
       return {gain,pan,meter,send,dry};
     });
@@ -625,6 +627,7 @@ export class Sampler {
       this.master.gain,
     ])
       param.cancelScheduledValues(this.context.currentTime);
+    this.pedalSendMaster?.gain.cancelScheduledValues(this.context.currentTime);
     this.setFX(studio.fx);
   }
   setFX(fx: FXState, when = this.context?.currentTime ?? 0, ramp = 0.015) {
@@ -670,6 +673,7 @@ export class Sampler {
     this.crusher?.port.postMessage({ rate, bits, when });
   }
   volume(v: number, when = this.context?.currentTime ?? 0) {
+    this.pedalSendMaster?.gain.setTargetAtTime(v,Math.max(this.context.currentTime,when),.01);
     if (this.master)
       this.master.gain.setTargetAtTime(
         v,
