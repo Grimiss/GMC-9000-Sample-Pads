@@ -1,3 +1,4 @@
+import { captureProject } from "./project";
 let seqMode=false,seqRunning=false,seqPaused=false;
 import { preparedRegion } from "./audio/region";
 import { modeOf, studio, padDefaults } from "./v2/model";
@@ -1426,12 +1427,145 @@ lcd.style.setProperty("width","570px","important");
 physicalSampleTools.style.cssText="position:absolute!important;left:820px!important;top:290px!important;width:246px!important;height:194px!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;box-sizing:border-box;z-index:8;";
 physicalSampleTools.querySelectorAll("button").forEach(b=>{b.style.cssText="position:static!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;font-size:13px;padding:3px;border-radius:5px;";});
 const inputSourceButton=document.createElement("button");inputSourceButton.textContent="INPUT SOURCE";inputSourceButton.onclick=()=>openRecordingSource(selected,true);
-const loadProjectButton=document.createElement("button");loadProjectButton.textContent="LOAD PROJECT";loadProjectButton.onclick=()=>$("#project-load").click();
-const saveProjectButton=document.createElement("button");saveProjectButton.textContent="SAVE PROJECT";saveProjectButton.onclick=()=>$("#project-export").click();
-const audioMidiButton=nav.querySelector("button")!;audioMidiButton.textContent="AUDIO / MIDI";
-nav.replaceChildren(audioMidiButton,inputSourceButton,loadProjectButton,saveProjectButton);
-nav.style.cssText="position:absolute;left:24px;top:280px;width:194px;display:grid;gap:6px;";
-nav.querySelectorAll("button").forEach(b=>b.style.cssText="height:34px!important;min-height:0!important;font-size:15px!important;");
+const audioMidiButton=nav.querySelector("button")!;
+audioMidiButton.textContent="AUDIO / MIDI";
+$(".brand").style.height="184px";
+nav.innerHTML=`<div class="set-lcd"><small>SAMPLE SET <span></span></small><output></output></div>
+<button aria-label="Previous sample set">◀︎</button><button aria-label="Next sample set">▶︎</button>
+<button>LOAD SET</button><button>SAVE SET</button>`;
+const [previousSet,nextSet,loadSet,saveSet]=nav.querySelectorAll("button");
+nav.append(audioMidiButton,inputSourceButton);
+nav.style.cssText="position:absolute;left:24px;top:216px!important;width:194px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:58px 31px 36px 34px 34px;gap:7px;";
+for(const button of nav.querySelectorAll("button")){
+  button.style.cssText="width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;font-size:15px!important;padding:2px!important;";
+}
+for(const button of [previousSet,nextSet]){
+  button.innerHTML='<span style="display:inline-block;width:15px;height:13px;background:#ffc35a;clip-path:polygon(0 0,100% 50%,0 100%)"></span>';
+}
+previousSet.firstElementChild!.setAttribute("style",nextSet.firstElementChild!.getAttribute("style")+";transform:rotate(180deg)");
+audioMidiButton.style.gridColumn=inputSourceButton.style.gridColumn="1/-1";
+const setLCD=nav.querySelector<HTMLElement>(".set-lcd")!;
+setLCD.style.cssText="grid-column:1/-1;background:#060a0b;color:#ffc458;border:3px solid #383d41;border-radius:6px;box-shadow:0 2px 4px #000,inset 0 1px 5px #000;padding:6px 9px;font:16px monospace;text-align:left;";
+setLCD.querySelector("small")!.style.cssText="display:flex;justify-content:space-between;font:11px monospace;letter-spacing:1px;color:#dba954;margin-bottom:5px";
+const setName=setLCD.querySelector("output")!;
+setName.style.cssText="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit;font:inherit";
+let currentSet="",setNames:string[]=[],setBusy=false;
+function refreshSet(){
+  const index=setNames.indexOf(currentSet);
+  setName.textContent=setName.title=currentSet||"Demo Samples";
+  setLCD.querySelector("span")!.textContent=setBusy?"…":(index<0?"–":String(index+1))+" / "+setNames.length;
+  previousSet.disabled=nextSet.disabled=setBusy||setNames.length<=(index<0?0:1);
+  loadSet.disabled=saveSet.disabled=setBusy;
+}
+const setDB=new Promise<IDBDatabase>((resolve,reject)=>{
+  const request=indexedDB.open("gmc-9000-sample-sets",1);
+  request.onupgradeneeded=()=>request.result.createObjectStore("sets");
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+});
+async function setStorage<T>(operation:(store:IDBObjectStore)=>IDBRequest<T>,write=false){
+  const db=await setDB;
+  return new Promise<T>((resolve,reject)=>{
+    const tx=db.transaction("sets",write?"readwrite":"readonly");
+    const request=operation(tx.objectStore("sets"));
+    tx.oncomplete=()=>resolve(request.result);
+    tx.onabort=()=>reject(tx.error);
+  });
+}
+refreshSet();
+const libraryReady=setStorage(s=>s.getAllKeys()).then(keys=>{
+  setNames=keys.map(String);
+  refreshSet();
+}).catch(()=>{setLCD.title="Browser storage unavailable. Use .gmc files.";});
+function setGlobals(){
+  return {sr,bits,master:Number($<HTMLInputElement>("#master").value),delayOn,reverbOn,delayAmount,reverbAmount};
+}
+function setSignature(){
+  return JSON.stringify([pads.map(settings),engine.sends,setGlobals(),midiEditor!.store.state,studio]);
+}
+let lastSignature=setSignature(),lastBuffers=pads.map(p=>p.buffer);
+async function setOperation(work:()=>Promise<void>){
+  if(setBusy)return;
+  setBusy=true;
+  refreshSet();
+  try{await libraryReady;await work();}
+  catch(error){alert("Sample set: "+String(error));}
+  finally{setBusy=false;refreshSet();}
+}
+async function rememberSet(name:string,data:unknown){
+  try{
+    await setStorage(s=>s.put(data,name),true);
+    if(!setNames.includes(name))setNames.push(name);
+    setNames.sort();
+  }catch{alert("Could not keep a browser copy. Keep the .gmc file to reload this set.");}
+}
+function selectSet(name:string){
+  currentSet=name;
+  lastSignature=setSignature();
+  lastBuffers=pads.map(p=>p.buffer);
+  refreshSet();
+}
+saveSet.onclick=()=>setOperation(async()=>{
+  const name=prompt("Sample set name",currentSet||"My Sample Set")?.trim();
+  if(!name||setNames.includes(name)&&!confirm("Replace the browser copy of “"+name+"”?"))return;
+  const sends=engine.sends.slice();
+  const data={...await captureProject(midiEditor!.store.state,setGlobals()),sampleSetName:name,sends};
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/octet-stream"}));
+  link.download=name.replace(/[\\/:*?"<>|]/g,"-")+".gmc";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  selectSet(name);
+  await rememberSet(name,data);
+});
+async function openSet(name:string,data:unknown){
+  if(!data||typeof data!=="object")throw Error("Invalid sample set");
+  if((setSignature()!==lastSignature||pads.some((p,i)=>p.buffer!==lastBuffers[i]))&&
+    !confirm("Load “"+name+"” and discard unsaved changes?"))return false;
+  await midiEditor!.load(data);
+  history.length=future.length=0;
+  seqRunning=seqPaused=false;
+  const sends="sends" in data && Array.isArray(data.sends)?data.sends:[];
+  mixer.querySelectorAll<HTMLElement>(".mix-channel").forEach((ch,id)=>{
+    const [pan,send,level]=ch.querySelectorAll("input");
+    const value=sends[id];
+    engine.sends[id]=typeof value==="number"&&value>=0&&value<=1?value:0;
+    level.value=String(pads[id].level);
+    for(const [dial,v] of [[pan,pads[id].pan??0],[send,engine.sends[id]]] as const){
+      dial.value=String(v);
+      dial.parentElement!.style.setProperty("--angle",((v-Number(dial.min))/(Number(dial.max)-Number(dial.min))*270-135)+"deg");
+    }
+    engine.mix(id);
+    laneButtons[id].forEach((button,j)=>button.classList.toggle("on",lanes[id].steps[j]));
+    randomButtons[id].classList.toggle("lit",lanes[id].rnd);
+  });
+  render();
+  selectSet(name);
+  return true;
+}
+const setFile=document.createElement("input");
+setFile.type="file";setFile.accept=".gmc,.json";setFile.hidden=true;
+nav.append(setFile);
+loadSet.onclick=()=>setFile.click();
+setFile.onchange=()=>setOperation(async()=>{
+  const file=setFile.files?.[0];
+  setFile.value="";
+  if(!file)return;
+  const data=JSON.parse(await file.text());
+  const base=(typeof data?.sampleSetName==="string"&&data.sampleSetName.trim())||file.name.replace(/\.(gmc|json)$/i,"");
+  let name=base;
+  for(let n=2;setNames.includes(name);n++)name=base+" ("+n+")";
+  if(await openSet(name,data)&&data.format==="GRIMISS-GMC-9000")await rememberSet(name,data);
+});
+function browseSet(delta:number){
+  return setOperation(async()=>{
+    const i=setNames.indexOf(currentSet);
+    const name=setNames[((i<0?(delta>0?-1:0):i)+delta+setNames.length)%setNames.length];
+    if(name)await openSet(name,await setStorage(s=>s.get(name)));
+  });
+}
+previousSet.onclick=()=>browseSet(-1);
+nextSet.onclick=()=>browseSet(1);
 clockPanel.style.setProperty("top","465px","important");
 $(".pedalboard-note").style.setProperty("top","555px","important");
 $(".volume").style.setProperty("top","600px","important");
