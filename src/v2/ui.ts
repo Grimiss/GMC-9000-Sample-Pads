@@ -556,7 +556,7 @@ export class StudioUI {
         loop: true,
         sequenceRepeat: false,
         sequenceLength: 1,
-        sequenceSteps: Array<boolean>(32).fill(true),
+        sequenceSteps: Array<boolean>(64).fill(true),
         sequenceRandom: false,
         pingPong: false,
       });

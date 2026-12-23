@@ -1976,3 +1976,48 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .pad-sequence-dialog {width:min(96vw,1280px);max-width:96vw;}
 .machine .pad-sequence-dialog .seq-row {grid-template-columns:24px repeat(32,minmax(0,1fr)) 32px 32px 32px 65px;gap:3px;}
 .machine .pad-sequence-dialog .seq-step.group-start {border-left:2px solid #e6ce93;margin-left:2px;}
+
+
+/* Full-width 64-step performance display and per-pad length column. */
+.machine > .performance-view {width:1336px;}
+.machine > .performance-view .timeline-track {display:flex;align-items:flex-start;height:156px;gap:4px;background:#11130e;border-radius:0 0 5px 5px;}
+.machine > .performance-view .timeline-track canvas {flex:1;min-width:0;width:0;height:156px;box-shadow:none;}
+.timeline-lengths {flex:0 0 58px;height:156px;display:grid;grid-template-rows:12.48px repeat(9,15.6px);align-items:center;padding-right:6px;box-sizing:border-box;}
+.timeline-lengths .length-heading {font-size:10px;font-weight:bold;text-align:center;line-height:12px;color:#d8c49b;}
+.timeline-lengths input {width:100%;height:14px;min-width:0;box-sizing:border-box;padding:0 2px;background:#282719;color:#ffc044;border:1px solid #75643e;border-radius:2px;text-align:center;font: bold 11px monospace;line-height:12px;appearance:textfield;-moz-appearance:textfield;}
+.timeline-lengths input:focus {outline:1px solid #ffc044;outline-offset:0;background:#40351b;}
+.timeline-lengths input::-webkit-inner-spin-button,.timeline-lengths input::-webkit-outer-spin-button {appearance:none;margin:0;}
+/* Four playback keys immediately beneath the waveform. The mixer stays in place. */
+.machine > .lcd-case {height:216px;}
+.machine > .lcd-case .lcd {height:190px;}
+.machine > .lcd-case .wave-area {height:83px;}
+.machine > .lcd-case #waveform {height:81px;}
+.machine > .physical-playback {left:240px;top:450px;width:655px;height:38px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr;gap:12px;padding:2px 6px;}
+.machine > .physical-playback button {font-size:14px;min-width:0;min-height:0;}
+/* Two banks of 32 in the larger sequence editor. */
+.machine .pad-sequence-dialog .seq-row {height:auto;grid-template-columns:50px repeat(32,minmax(0,1fr));grid-template-rows:36px 36px 36px;gap:5px;}
+.seq-row-index {align-self:center;text-align:center;color:#e5c27b;font:11px monospace;}
+.pad-sequence-dialog .seq-all {grid-row:3;grid-column:2/span 4;}
+.pad-sequence-dialog .seq-rnd {grid-row:3;grid-column:6/span 4;}
+.pad-sequence-dialog .seq-clear {grid-row:3;grid-column:10/span 4;}
+.pad-sequence-dialog .seq-chance {grid-row:3;grid-column:14/span 8;justify-content:center;}
+.machine .pad-sequence-dialog .seq-row button:not(.seq-step) {font-size:13px;}
+/* Studio routing note and lower master controls. */
+.machine > .pedalboard-note {position:absolute;left:24px;top:470px;width:194px;height:47px;box-sizing:border-box;display:grid;gap:2px;justify-items:center;text-align:center;color:#d9cdb2;font-size:12px;line-height:13px;letter-spacing:.4px;}
+.pedalboard-note strong {font-size:13px;color:#eab044;}
+.machine > .volume {top:523px;height:174px;}
+.machine > .transport {top:759px;height:65px;align-items:flex-end;justify-content:center;padding-bottom:0;}
+.machine > .transport label:has(#stop) {align-self:flex-end;margin-bottom:0;}
+/* Compact name displays under the channel numbers. */
+.machine > .console-mixer .mix-channel {gap:2px;min-width:0;}
+.mix-name-display {width:100%;height:15px;line-height:15px;overflow:hidden;white-space:nowrap;box-sizing:border-box;color:#d9c8a4;background:#171815;border-radius:2px;font:11px/15px "Nimbus Sans Narrow",sans-serif;text-align:center;flex:none;}
+.mix-name-track {display:inline-flex;align-items:center;gap:14px;width:max-content;white-space:nowrap;}
+.mix-name-track span:last-child {display:none;}
+.mix-name-display.scrolling {text-align:left;}
+.mix-name-display.scrolling .mix-name-track {animation:pad-name-scroll var(--name-duration,5s) linear infinite;}
+.mix-name-display.scrolling .mix-name-track span:last-child {display:inline;}
+@keyframes pad-name-scroll{from{transform:translateX(0);}to{transform:translateX(calc(-1 * var(--name-distance,60px)));}}
+@media(prefers-reduced-motion:reduce){.mix-name-display.scrolling .mix-name-track{animation:none;}}
+.machine > .console-mixer .mix-fader {padding-top:0;}
+.machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:122px;}
+.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:122px;}

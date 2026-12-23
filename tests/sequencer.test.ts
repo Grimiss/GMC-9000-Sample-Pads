@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { phaseAt, regionDuration, randomCounts, defaultSequenceSteps, sequenceIntervalDuration, pingPongPosition, copyPingPong } from "../src/state.ts";
+import { phaseAt, regionDuration, randomCounts, defaultSequenceSteps, sequenceIntervalDuration, pingPongPosition, copyPingPong, normalizeSequenceLength, sequenceLengthOf } from "../src/state.ts";
 test("five second sample: three plays then three rests", () => {
   for (const t of [0, 4.99, 5, 14.99, 30])
     assert.equal(phaseAt(t, 5, 3, 3).audible, true);
@@ -28,9 +28,9 @@ test("random ranges include exact lower and upper limits", () => {
   }
 });
 
-test("each fresh pad has thirty-two independent enabled steps", () => {
+test("each fresh pad has sixty-four independent enabled steps", () => {
   const a=defaultSequenceSteps(), b=defaultSequenceSteps();
-  assert.equal(a.length,32);
+  assert.equal(a.length,64);
   assert.ok(a.every(Boolean));
   a[1]=false;
   assert.equal(b[1],true);
@@ -42,4 +42,10 @@ test("ping pong consumes two passes per enabled or silent step and advances afte
   const source=Float32Array.from([9,1,2,3,8]), out=new Float32Array(6);
   copyPingPong(source,out,1,3);
   assert.deepEqual(Array.from(out),[1,2,3,3,2,1]);
+});
+
+test("independent sequence lengths accept any integer from 1 through 64",()=>{
+ for(const n of [1,3,8,32,64])assert.equal(sequenceLengthOf({mode:"CYCLE",loop:true,sequenceLength:n}),n);
+ assert.equal(normalizeSequenceLength(90),64);assert.equal(normalizeSequenceLength(-3),1);assert.equal(normalizeSequenceLength(NaN,8),8);
+ assert.equal(sequenceLengthOf({mode:"CYCLE",loop:true}),64);
 });
