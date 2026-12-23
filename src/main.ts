@@ -52,6 +52,7 @@ function checkpoint() {
 }
 function apply(snapshot: Pad[]) {
   snapshot.forEach((s, i) => {
+    if(modeOf(pads[i])!==modeOf(s))engine.cancel(i);
     pads[i] = { ...s };
     engine.changed(i);
   });
@@ -239,7 +240,7 @@ document.querySelectorAll<HTMLElement>("[data-trigger]").forEach(
           }
           return;
         }
-        await engine.trigger(selected, (e as MouseEvent).shiftKey);
+        await hitPad(id, (e as MouseEvent).shiftKey);
         message(
           pads[selected].buffer
             ? "PAD " +
@@ -553,7 +554,7 @@ window.addEventListener("keydown", (e) => {
           `key:${e.code}`,
           midiEditor!.audioTime(e.timeStamp),
         );
-      else await engine.trigger(id, e.shiftKey);
+      else await hitPad(id, e.shiftKey);
     });
   }
   if (e.code === "Space") {
@@ -627,9 +628,17 @@ setInterval(() => {
       engine.playbackPosition(id)!==undefined && engine.context?.state==="running",
     );
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
-    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":sequenceRepeats(p)?"REPEAT":"PLAY ONCE"):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
+    const manual=modeOf(p)==="ONE SHOT";
+    const toggle=el.querySelector<HTMLButtonElement>(".pad-switch")!;
+    if(toggle.getAttribute("aria-pressed")!==String(manual)){
+      toggle.textContent=manual?"ONE SHOT":"SEQ";
+      toggle.setAttribute("aria-pressed",String(manual));
+      timelineLengths[id].parentElement!.querySelectorAll<HTMLButtonElement|HTMLInputElement>("button,input").forEach(control=>control.disabled=manual);
+    }
+    const modeText=manual?(p.reverse?"REVERSE":p.pingPong?"PING PONG":""):seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":sequenceRepeats(p)?"REPEAT":"PLAY ONCE"):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
       ? (audioInput.recording && recordPad === id ? `REC ${Math.max(0,engine.context.currentTime-audioInput.captureStarted).toFixed(1)}s · TAP TO FINISH` : "EMPTY · TAP TO RECORD")
+      : manual && el.classList.contains("playing") ? p.buffer.duration.toFixed(2)+" SEC · PLAYING"
       : !p.armed
         ? `${p.buffer.duration.toFixed(2)} SEC · READY`
         : engine.status === "paused"
@@ -1152,6 +1161,7 @@ setInterval(()=>{
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
  tx.strokeStyle="#a17c3d";tx.lineWidth=0.75;tx.strokeRect(x,y+3,w,16);
  tx.fillStyle="#c59a50";tx.fillRect(x,y+2,1,18);tx.fillRect(z-1,y+2,1,18);
+ if(modeOf(p)==="ONE SHOT"&&position===undefined){tx.fillStyle="#efb64d";tx.fillText("ONE SHOT",x+10,y+16);}
  if(position!==undefined){
  const ping=!!p.pingPong&&!seqMode&&v?.owner!=="step16";
  const pos=p.reverse&&!ping?1-position:position;
@@ -1199,7 +1209,7 @@ document.querySelectorAll<HTMLElement>(".mix-channel label").forEach(label=>{
  const update=()=>dial.style.setProperty("--angle",((Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*270-135)+"deg");input.addEventListener("input",update);update();
 });
 const modeReadout=document.createElement("span");modeReadout.className="console-mode-readout";toolsBar.prepend(modeReadout);
-setInterval(()=>{const p=pads[selected];modeReadout.textContent=sequenceRepeats(p)?"SEQUENCE · REPEAT":"SEQUENCE · ONCE";},150);
+setInterval(()=>{const p=pads[selected];modeReadout.textContent=modeOf(p)==="ONE SHOT"?"ONE SHOT":sequenceRepeats(p)?"SEQUENCE · REPEAT":"SEQUENCE · ONCE";},150);
 
 /* Amber 12: integrate screen controls into the bezel. */
 lcd.querySelector(".lcd")!.append(toolsBar);
@@ -1215,7 +1225,7 @@ function refreshPlaybackButton(b:HTMLButtonElement,p:Pad){
 }
 function changePlayback(label:string){
  checkpoint();const p=pads[selected],legacy=modeOf(p)!=="CYCLE";
- useSequence(p);
+ if(modeOf(p)!=="ONE SHOT"||label==="REPEAT")useSequence(p);
  if(label==="REPEAT"){engine.setSequenceRepeat(selected,!sequenceRepeats(p));if(legacy)engine.changed(selected);}
  else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong)p.reverse=false;engine.changed(selected);}
  else if(label==="REVERSE"){p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}
@@ -1287,7 +1297,7 @@ engine.sequenceReset=id=>{lanes[id].marks=[];};
 function startSteps(){return engine.play();}
 function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
 setInterval(()=>{const now=engine.context?.currentTime??0;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);b.classList.toggle("on",j<lane.length&&lane.steps[j]);});randomButtons[id].classList.toggle("lit",lane.rnd);});if(sequenceDialog.open)refreshPlaybackButton(sequenceRepeatButton,pads[selected]);},25);
-tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50){select(id);return;}if(modeOf(pads[id])!=="CYCLE"){useSequence(pads[id]);engine.changed(id);}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
+tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50||modeOf(pads[id])==="ONE SHOT"){select(id);return;}if(modeOf(pads[id])!=="CYCLE"){useSequence(pads[id]);engine.changed(id);}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
 function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps=lane.steps.map((on,i)=>i===j?value:on);b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));midiEditor?.changed();}
 let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
@@ -1993,3 +2003,46 @@ editorStyle.textContent=`
   & .times output{padding:.5cqw;background:#080b0c;color:#ffc554;font-size:1.26cqw}
 }`;
 document.head.append(editorStyle);
+
+// A manual hit must not start the transport or change the armed lanes.
+async function hitPad(id:number,shift:boolean){
+  if(modeOf(pads[id])!=="ONE SHOT")return engine.trigger(id,shift);
+  if(engine.context.state==="suspended")await engine.context.resume();
+  engine.scheduledTrigger(id,engine.context.currentTime+.005,1,"manual");
+}
+const padStyle=document.createElement("style");
+padStyle.textContent=`
+.machine > .pad-bed .pad[data-pad]{
+  position:relative;background:linear-gradient(145deg,#22262a,#121417);
+}
+.machine > .pad-bed .pad[data-pad].playing{background:linear-gradient(145deg,#23362e,#131f1b)}
+.machine > .pad-bed .pad[data-pad].recording{background:linear-gradient(145deg,#482928,#201719)}
+.machine .pad-bed .pad .pad-switch{
+  position:absolute;z-index:3;right:7px;top:36px;width:78px!important;height:24px!important;
+  min-height:0!important;padding:0!important;border:1px solid #525960!important;
+  background:#101214!important;color:#c1c6cb!important;font:700 12px Hardware,sans-serif!important;
+  border-radius:4px;box-shadow:0 1px 2px #000;touch-action:manipulation;
+}
+.machine .pad-bed .pad .pad-switch[aria-pressed=true]{background:#eeb851!important;color:#121416!important;border-color:#ffc766!important}
+`;
+document.head.append(padStyle);
+document.querySelectorAll<HTMLElement>(".pad[data-pad]").forEach(el=>{
+  const id=Number(el.dataset.pad),button=document.createElement("button");
+  button.className="pad-switch";
+  button.title="Switch between sequence playback and a single manual hit";
+  button.setAttribute("aria-label","Pad "+(id+1)+" one shot");
+  button.onclick=()=>{
+    if(recordBusy||audioInput.recording||v2UI.exporting)return;
+    const p=pads[id],manual=modeOf(p)==="ONE SHOT";
+    checkpoint();
+    engine.cancel(id);
+    engine.origins.delete(id);
+    engine.next.delete(id);
+    engine.sequenceMarks.delete(id);
+    p.armed=false;
+    p.mode=manual?"CYCLE":"ONE SHOT";
+    p.loop=manual;
+    select(id);
+  };
+  el.append(button);
+});
