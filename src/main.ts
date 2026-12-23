@@ -1040,10 +1040,10 @@ wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();
 wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));if(fadeDrag==="start"||fadeDrag==="end"){const raw=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));p[fadeDrag]=fadeDrag==="start"?Math.min(p.end-.001,raw):Math.max(p.start+.001,raw);}else p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
-const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">LENGTH</span></div></div>';machine.append(timeline);
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · RND · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
 const lengthColumn=timeline.querySelector(".timeline-lengths")!;
 const timelineLengths=pads.map((p,id)=>{
- const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);lengthColumn.append(input);
+ const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";for(const [label,mode] of [["ALL","all"],["RND","random"],["CLR","clear"]] as const){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{checkpoint();if(mode==="random"){setRandom(id,!lanes[id].rnd);if(lanes[id].rnd)fillLane(id,"random");}else{setRandom(id,false);fillLane(id,mode);}render();};row.append(b);}row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};row.append(rep);lengthColumn.append(row);
  input.onchange=()=>{setPadLength(id,input.valueAsNumber);input.value=String(sequenceLengthOf(pads[id]));};
  input.onfocus=()=>input.select();
  input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();input.blur();}else if(e.key==="Escape"){e.preventDefault();input.value=String(sequenceLengthOf(pads[id]));input.blur();}};
@@ -1076,10 +1076,10 @@ const meterData=new Float32Array(256);
 setInterval(()=>{
  const now=engine.context?.currentTime??0;tx.clearRect(0,0,1400,250);tx.font="bold 16px monospace";tx.fillStyle="#d8c49b";for(let g=0;g<4;g++){const label=String(g*8+1).padStart(2,"0")+"–"+String(g*8+8).padStart(2,"0");tx.fillText(label,50+(g+.5)*1340/4-tx.measureText(label).width/2,15);}
  for(let id=0;id<9;id++){
- const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
+ const y=20+id*25,p=pads[id];const recording=audioInput.recording&&recordPad===id,playing=engine.playbackPosition(id)!==undefined&&engine.context?.state==="running";const activeColor=recording?"#a6534b":playing?"#668d69":"#b88b39";const chEl=mixer.children[id];chEl.classList.toggle("playing",playing);chEl.classList.toggle("capturing",recording);const controls=timelineLengths[id].parentElement!;controls.children[1].classList.toggle("lit",lanes[id].rnd);controls.children[4].classList.toggle("lit",sequenceRepeats(p));tx.fillStyle=recording?"#482b28":playing?"#293d2d":"#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
  const x=50,z=1390,w=z-x;
- if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k>=lane.length?"#1b1b16":lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/32-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/32-2),y+2,2,18);}}}else{
+ if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k>=lane.length?"#1b1b16":lane.steps[k]?activeColor:"#393326";tx.fillRect(a,y+3,w/32-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/32-2),y+2,2,18);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1115,9 +1115,9 @@ proxy("NORMALISE","normalise");proxy("TRIM SILENCE","silence");proxy("AUTO-CHOP"
 action("MAKE MONO",()=>safely(async()=>{const p=pads[selected],b=p.buffer;if(!b||b.numberOfChannels===1)return;await engine.init();const out=engine.context.createBuffer(1,b.length,b.sampleRate),d=out.getChannelData(0);for(let c=0;c<b.numberOfChannels;c++){const src=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=src[i]/b.numberOfChannels;}checkpoint();p.buffer=out;engine.changed(selected);render();}));
 proxy("BOUNCE / RESAMPLE","front-resample");proxy("EXPORT","front-export");proxy("IMPORT","front-import");proxy("COPY","copy");proxy("PASTE","paste");proxy("UNDO","undo");proxy("REDO","redo");proxy("DELETE SAMPLE","clear");proxy("OVERDUB","overdub");
 const modesBar=document.createElement("div");modesBar.className="sample-modes";
-for(const label of ["SEQUENCE","REPEAT","PING PONG","REVERSE"]){const b=document.createElement("button");b.textContent=label;b.dataset.action=label;b.onclick=()=>{if(label==="SEQUENCE"){editDialog.close();openPadSequence(selected);}else changePlayback(label);};modesBar.append(b);}
+for(const label of ["PING PONG","REVERSE"]){const b=document.createElement("button");b.textContent=label;b.dataset.action=label;b.onclick=()=>{if(label==="SEQUENCE"){editDialog.close();openPadSequence(selected);}else changePlayback(label);};modesBar.append(b);}
 const cross=document.createElement("label");cross.className="crossfade-setting";cross.innerHTML='X-FADE (s) <input type="number" min="0" max="10" step=".001" value="0">';const crossInput=cross.querySelector("input")!;crossInput.onchange=()=>{checkpoint();pads[selected].crossfade=Math.max(0,Math.min(10,Number(crossInput.value)||0));engine.changed(selected);};
-editorContent.prepend(modesBar,cross);
+editorContent.prepend(cross);
 function refreshMode(){const p=pads[selected];modesBar.querySelectorAll("button").forEach(b=>refreshPlaybackButton(b,p));cyclePanel.classList.toggle("expanded",false);cross.hidden=false;if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??.01);}
 setInterval(()=>{if(editDialog.open)refreshMode();},120);
 const nav=document.createElement("div");nav.className="performance-nav";machine.append(nav);
@@ -1139,7 +1139,7 @@ lcd.querySelector(".lcd")!.append(toolsBar);
 
 $("#stop").textContent="STOP ALL";
 
-const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";machine.append(playbackPanel);
+const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";lcd.querySelector(".lcd-name")!.append(playbackPanel);
 function refreshPlaybackButton(b:HTMLButtonElement,p:Pad){
  const label=b.dataset.action??b.textContent;
  const on=label==="REPEAT"?sequenceRepeats(p):label==="PING PONG"?!!p.pingPong:label==="REVERSE"?p.reverse:false;
@@ -1154,7 +1154,7 @@ function changePlayback(label:string){
  else if(label==="REVERSE"){p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}
  render();
 }
-for(const label of ["SEQUENCE","REPEAT","PING PONG","REVERSE"]){
+for(const label of ["PING PONG","REVERSE"]){
  const b=document.createElement("button");b.textContent=label;b.dataset.action=label;playbackPanel.append(b);
  b.onclick=()=>{if(label==="SEQUENCE")openPadSequence(selected);else changePlayback(label);};
  refreshPlaybackButton(b,pads[selected]);
@@ -1220,7 +1220,7 @@ engine.sequenceReset=id=>{lanes[id].marks=[];};
 function startSteps(){return engine.play();}
 function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
 setInterval(()=>{const now=engine.context?.currentTime??0;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);b.classList.toggle("on",j<lane.length&&lane.steps[j]);});randomButtons[id].classList.toggle("lit",lane.rnd);});if(sequenceDialog.open)refreshPlaybackButton(sequenceRepeatButton,pads[selected]);},25);
-tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50||modeOf(pads[id])!=="CYCLE"){openPadSequence(id);return;}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
+tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50){select(id);return;}if(modeOf(pads[id])!=="CYCLE"){useSequence(pads[id]);engine.changed(id);}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
 function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps=lane.steps.map((on,i)=>i===j?value:on);b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));midiEditor?.changed();}
 let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
