@@ -1309,6 +1309,8 @@ editDialog.addEventListener("close",()=>{actionMenu.open=false;});
 /* Obsidian sample controls and explicit capture source selection. */
 const hostRecordingSources=new Map<string,AudioNode>();
 let lastRecordingSource="external";
+let configuredSource:{source:string;device:string}|null=null;
+let configureOnly=false;
 const recordDialog=document.createElement("dialog");
 recordDialog.className="record-source-dialog";
 recordDialog.innerHTML='<h3>RECORD SAMPLE</h3><label>RECORDING SOURCE <select></select></label><label>INPUT DEVICE <select></select></label><label>INPUT LEVEL <meter min="0" max="1" value="0"></meter></label><p class="record-source-status">Select a source, then connect to check its level.</p><div class="record-source-actions"><button>CHECK INPUT</button><button>START RECORDING</button><button>CANCEL</button></div>';
@@ -1319,9 +1321,11 @@ const inputMeter=recordDialog.querySelector("meter")!;
 const recordStatus=recordDialog.querySelector("p")!;
 let captureTarget=0, previewTap:AudioNode|null=null, previewAnalyser:AnalyserNode|null=null;
 function releasePreview(){if(previewTap&&previewAnalyser)previewTap.disconnect(previewAnalyser);previewTap=null;previewAnalyser=null;inputMeter.value=0;}
-function openRecordingSource(id:number){
+function openRecordingSource(id:number, configure=false){
  if(recordBusy||audioInput.recording||v2UI?.resampling||v2UI?.exporting)return;
- captureTarget=id;recordDialog.querySelector("h3")!.textContent="PAD "+String(id+1).padStart(2,"0")+" — RECORD SAMPLE";
+ configureOnly=configure;
+ if(!configure&&configuredSource){const chosen=configuredSource; safely(async()=>{recordBusy=true;try{await ready();let tap:AudioNode;if(chosen.source==="external"){if(!audioInput.source||!audioInput.stream?.active)await audioInput.connect(chosen.device);tap=audioInput.source!;}else if(chosen.source==="sampler")tap=engine.output;else {const node=hostRecordingSources.get(chosen.source.slice(5));if(!node||node.context!==engine.context)throw new Error("Selected studio source unavailable");tap=node;}recordPad=id;await audioInput.start(tap);$("#rec").classList.add("recording");message("RECORDING · TAP PAD TO FINISH");}finally{recordBusy=false;}});return;}
+ captureTarget=id;startCapture.textContent=configure?"USE SOURCE":"START RECORDING";recordDialog.querySelector("h3")!.textContent=configure?"INPUT SOURCE":"PAD "+String(id+1).padStart(2,"0")+" — RECORD SAMPLE";
  sourceSelect.replaceChildren(new Option("External audio input","external"),new Option("Sampler output / resampling","sampler"));
  for(const name of hostRecordingSources.keys())sourceSelect.add(new Option(name,"host:"+name));
  sourceSelect.value=Array.from(sourceSelect.options).some(o=>o.value===lastRecordingSource)?lastRecordingSource:"external";
@@ -1341,7 +1345,7 @@ async function captureSource():Promise<AudioNode>{
  return node;
 }
 checkInput.onclick=()=>safely(async()=>{releasePreview();checkInput.disabled=true;startCapture.disabled=true;try{const tap=await captureSource();if(!recordDialog.open)return;previewTap=tap;previewAnalyser=engine.context.createAnalyser();tap.connect(previewAnalyser);recordStatus.textContent="Input connected · monitoring off";}finally{checkInput.disabled=false;startCapture.disabled=false;}});
-startCapture.onclick=()=>safely(async()=>{if(recordBusy||audioInput.recording||pads[captureTarget].buffer)return;recordBusy=true;startCapture.disabled=true;checkInput.disabled=true;try{const tap=previewTap??await captureSource();if(!recordDialog.open)return;releasePreview();recordPad=captureTarget;await audioInput.start(tap);lastRecordingSource=sourceSelect.value;$("#rec").classList.add("recording");recordDialog.close();message("RECORDING · TAP PAD TO FINISH");}finally{recordBusy=false;startCapture.disabled=false;checkInput.disabled=false;}});
+startCapture.onclick=()=>safely(async()=>{if(recordBusy||audioInput.recording||(!configureOnly&&pads[captureTarget].buffer))return;recordBusy=true;startCapture.disabled=true;checkInput.disabled=true;try{const tap=previewTap??await captureSource();if(!recordDialog.open)return;releasePreview();if(configureOnly){configuredSource={source:sourceSelect.value,device:deviceSelect.value};lastRecordingSource=sourceSelect.value;inputSourceButton.title=sourceSelect.selectedOptions[0].text;inputSourceButton.classList.add("lit");recordDialog.close();message("INPUT SOURCE SELECTED · TAP EMPTY PAD TO RECORD");return;}recordPad=captureTarget;await audioInput.start(tap);lastRecordingSource=sourceSelect.value;$("#rec").classList.add("recording");recordDialog.close();message("RECORDING · TAP PAD TO FINISH");}finally{recordBusy=false;startCapture.disabled=false;checkInput.disabled=false;}});
 cancelCapture.onclick=()=>recordDialog.close();
 recordDialog.addEventListener("close",releasePreview);
 setInterval(()=>{if(!previewAnalyser||!recordDialog.open)return;const data=new Float32Array(previewAnalyser.fftSize);previewAnalyser.getFloatTimeDomainData(data);inputMeter.value=data.reduce((peak,v)=>Math.max(peak,Math.abs(v)),0);},80);
@@ -1362,3 +1366,20 @@ document.querySelectorAll<HTMLElement>("[data-trigger]").forEach(el=>{
  el.addEventListener("click",e=>{if(held){held=false;e.preventDefault();e.stopImmediatePropagation();}},true);
  el.addEventListener("contextmenu",e=>e.preventDefault());
 });
+
+/* Explicit geometry on the actual mounted elements, independent of legacy CSS. */
+lcd.style.setProperty("width","570px","important");
+physicalSampleTools.style.cssText="position:absolute!important;left:820px!important;top:290px!important;width:246px!important;height:194px!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;box-sizing:border-box;z-index:8;";
+physicalSampleTools.querySelectorAll("button").forEach(b=>{b.style.cssText="position:static!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;font-size:13px;padding:3px;border-radius:5px;";});
+const inputSourceButton=document.createElement("button");inputSourceButton.textContent="INPUT SOURCE";inputSourceButton.onclick=()=>openRecordingSource(selected,true);
+const loadProjectButton=document.createElement("button");loadProjectButton.textContent="LOAD PROJECT";loadProjectButton.onclick=()=>$("#project-load").click();
+const saveProjectButton=document.createElement("button");saveProjectButton.textContent="SAVE PROJECT";saveProjectButton.onclick=()=>$("#project-export").click();
+const audioMidiButton=nav.querySelector("button")!;audioMidiButton.textContent="AUDIO / MIDI";
+nav.replaceChildren(audioMidiButton,inputSourceButton,loadProjectButton,saveProjectButton);
+nav.style.cssText="position:absolute;left:24px;top:280px;width:194px;display:grid;gap:6px;";
+nav.querySelectorAll("button").forEach(b=>b.style.cssText="height:34px!important;min-height:0!important;font-size:15px!important;");
+clockPanel.style.setProperty("top","440px","important");
+$(".pedalboard-note").style.setProperty("top","535px","important");
+$(".volume").style.setProperty("top","585px","important");
+editDialog.addEventListener("close",()=>lcd.style.setProperty("width","570px","important"));
+editOpen.addEventListener("click",()=>lcd.style.removeProperty("width"));
