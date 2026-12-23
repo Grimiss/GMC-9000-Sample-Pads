@@ -2117,3 +2117,31 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine > .console-mixer .mix-fader {flex:0 0 145px;height:145px;min-height:145px;max-height:145px;}
 .machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:145px;min-height:145px;max-height:145px;}
 .machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:145px;}
+
+/* GMC-9000 OBSIDIAN — shared panel geometry and neutral hardware finish. */
+.machine {--sf-gap:10px;--sf-bottom:824px;--sf-lower-top:290px;--sf-pad-left:1076px;--sf-pad-width:500px;color:#d8dadd;background:linear-gradient(145deg,#292c30,#151618 55%,#202226)!important;border-color:#101113!important;box-shadow:inset 0 1px 2px #62676c,0 8px 24px #0009;}
+.machine .brand,.machine .brand > div,.machine .brand strong,.machine .brand > span {color:#d8dadd;}
+.machine > .pad-bed {left:var(--sf-pad-left);top:var(--sf-lower-top);width:var(--sf-pad-width);height:calc(var(--sf-bottom) - var(--sf-lower-top));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:var(--sf-gap);padding:0!important;align-content:stretch;justify-content:stretch;background:transparent!important;border:0!important;box-shadow:none!important;}
+.machine > .pad-bed .pad {width:100%;height:100%;min-width:0;min-height:0;border:2px solid #50555b;border-radius:8px;background:linear-gradient(145deg,#41454a,#303338);box-shadow:inset 0 1px 1px #ffffff18,0 2px 3px #0008;}
+.machine > .pad-bed .pad.selected {background:linear-gradient(145deg,#41454a,#303338);border-color:#efb64d;box-shadow:inset 0 0 0 1px #efb64d;}
+.machine > .pad-bed .pad.playing {background:linear-gradient(145deg,#41454a,#303338);border-color:#79a88d;box-shadow:inset 0 0 0 1px #548b72,0 0 4px #548b7244;}
+.machine > .pad-bed .pad.recording {background:linear-gradient(145deg,#41454a,#303338);border-color:#ce6964;box-shadow:inset 0 0 0 1px #ce6964;}
+.machine > .pad-bed .pad .pad-hit,.machine > .pad-bed .pad .sample-name,.machine > .pad-bed .pad .pad-state,.machine > .pad-bed .pad strong {color:#d8dadd;}
+.machine > .pad-bed .pad.selected strong {color:#efb64d;}
+.machine > .lcd-case,.machine > .performance-view,.machine #sample-editor-dialog .lcd-case {background:linear-gradient(145deg,#35393e,#222529)!important;border-color:#34383d!important;border-radius:8px;box-shadow:inset 0 1px 1px #ffffff16,0 2px 4px #0008!important;}
+.machine > .lcd-case {top:var(--sf-lower-top);height:194px;}
+.machine > .console-mixer {top:494px;height:330px;gap:3px;border-radius:8px;}
+.machine > .console-mixer .mix-channel {background:linear-gradient(145deg,#303338,#25282c);border:1px solid #45494e;border-radius:4px;color:#d8dadd;}
+.machine .lcd,.machine > .performance-view b,.machine > .performance-view canvas,.machine > .performance-view .timeline-track {background:#080a0b!important;}
+.machine .knob:before,.machine > .console-mixer .mix-dial {background:radial-gradient(circle at 35% 25%,#555b61,#25282c 55%,#101214 90%);border:1px solid #777d83;box-shadow:inset 0 1px 1px #ffffff25,0 2px 3px #0009;}
+.machine > .console-mixer .mix-fader input::-webkit-slider-thumb {background:linear-gradient(#666b70,#303338 44%,#d8dadd 44%,#d8dadd 56%,#25282c 56%,#41454a);border-color:#111315;}
+.machine > .console-mixer .mix-fader input::-moz-range-thumb {background:linear-gradient(#666b70,#303338 44%,#d8dadd 44%,#d8dadd 56%,#25282c 56%,#41454a);border-color:#111315;}
+.machine > .console-mixer .mix-channel.playing .mix-fader input::-webkit-slider-thumb {background:linear-gradient(#41454a,#303338 44%,#79a88d 44%,#79a88d 56%,#25282c 56%,#41454a);}
+.machine > .console-mixer .mix-channel.capturing .mix-fader input::-webkit-slider-thumb {background:linear-gradient(#41454a,#303338 44%,#ce6964 44%,#ce6964 56%,#25282c 56%,#41454a);}
+.machine > .console-mixer .mix-channel.playing .mix-fader input::-moz-range-thumb {background:#548b72;}
+.machine > .console-mixer .mix-channel.capturing .mix-fader input::-moz-range-thumb {background:#a6534b;}
+.machine .mix-fader meter::-webkit-meter-bar {background:#101214;}
+.machine .mix-fader meter::-webkit-meter-optimum-value {background:repeating-linear-gradient(to top,#efb64d 0 5px,#101214 5px 7px);}
+.machine button:not(.pad-hit):not(.lit):not(.active):not(#rec):not(#play) {background:linear-gradient(#41454a,#292c30 65%,#202226);color:#d8dadd;border-color:#151618;box-shadow:inset 0 1px 1px #ffffff20,0 2px 2px #0008;}
+.machine > .transport {top:776px;height:48px;align-items:center;}
+.machine > .transport #stop {height:48px;}
