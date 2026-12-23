@@ -123,6 +123,8 @@ function drawWave() {
     ctx.fillText("LOAD WAV → READY TO SAMPLE", 45, 41);
     return;
   }
+  const preview=canvas.closest("dialog") && pendingLevel?.buffer===p.buffer
+    ? pendingLevel.percent*normalPeak/(100*samplePeak(p.buffer)) : 1;
   const data = p.buffer.getChannelData(0);
   ctx.fillStyle = "#49320e";
   ctx.fillRect(0, 0, 780 * (p.reverse?1-p.end:p.start), 66);
@@ -135,6 +137,7 @@ function drawWave() {
       to = Math.floor(((x + 1) * data.length) / 780);
     for (let i = from; i < to; i += Math.max(1, Math.floor((to - from) / 80)))
       peak = Math.max(peak, Math.abs(data[p.reverse ? data.length-1-i : i]));
+    peak*=preview;
     ctx.moveTo(x, 33 - peak * 30);
     ctx.lineTo(x, 33 + peak * 30);
   }
@@ -1011,10 +1014,10 @@ $("#front-resample").onclick=()=>$("#quick-resample").click();
 $("#front-export").onclick=()=>$("#v2-export-pad").click();
 $("#normalise").onclick=()=>safely(async()=>{
  const p=pads[selected], b=p.buffer;if(!b)return message("NO SAMPLE");
- let peak=0;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c))peak=Math.max(peak,Math.abs(v));
+ const peak=samplePeak(b);
  if(!peak)return message("SILENT SAMPLE");
  await ready();checkpoint();const out=engine.context!.createBuffer(b.numberOfChannels,b.length,b.sampleRate);
- for(let c=0;c<b.numberOfChannels;c++){const a=b.getChannelData(c),d=out.getChannelData(c);for(let i=0;i<a.length;i++)d[i]=a[i]*.99/peak;}
+ for(let c=0;c<b.numberOfChannels;c++){const a=b.getChannelData(c),d=out.getChannelData(c);for(let i=0;i<a.length;i++)d[i]=a[i]*normalPeak/peak;}
  p.buffer=out;engine.changed(selected);render();message("NORMALISED · UNDO AVAILABLE");
 });
 $("#silence").onclick=()=>{const p=pads[selected],b=p.buffer;if(!b)return message("NO SAMPLE");let a=b.length,z=-1;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)if(Math.abs(d[i])>.003){a=Math.min(a,i);z=Math.max(z,i);}}if(z<=a)return message("NO AUDIBLE REGION");checkpoint();p.start=a/b.length;p.end=(z+1)/b.length;engine.changed(selected);render();message("SILENCE TRIMMED · UNDO AVAILABLE");};
@@ -1435,7 +1438,7 @@ $(".volume .knob").style.setProperty("height","96px","important");
 const face=document.createElement("div");
 face.className="sample-face";
 face.innerHTML=`
-<div class="topline"><em>/// &nbsp; GMC-9000</em> SAMPLE EDITOR</div>
+<div class="topline"><em>/// &nbsp; GMC-9000</em><span>SAMPLE EDITOR</span></div>
 <div class="screen">
  <div><span id="sample-title"></span><small id="sample-character"></small></div>
  <div id="wave-slot" title="Drag upper corners to trim and lower handles to fade"></div>
@@ -1456,7 +1459,85 @@ face.querySelector(".topline")!.append(editDialog.querySelector(".popup-close")!
 face.querySelector(".editor-footer")!.append($("#close-sample-editor"));
 face.querySelector(".banks")!.append(characterPanel);
 editorContent.setAttribute("hidden","");
-for(const id of ["tune","speed","stretch","attack","release"]){
+// Absolute sample peak, upstream of the pad mixer. Buffer edits use
+// copy-on-write, so undo, pasted pads and exported audio stay consistent.
+const normalPeak=.99;
+const peaks=new WeakMap<AudioBuffer,number>();
+function samplePeak(buffer:AudioBuffer){
+  const cached=peaks.get(buffer);
+  if(cached!==undefined)return cached;
+  let peak=0;
+  for(let c=0;c<buffer.numberOfChannels;c++){
+    const data=buffer.getChannelData(c);
+    for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
+  }
+  peaks.set(buffer,peak);
+  return peak;
+}
+$("#pitch-bank").insertAdjacentHTML("beforeend",`<label class="rotary">LEVEL<span class="knob"><i></i><input id="sample-gain" aria-label="Sample level" type="range" min="0" max="100" step=".1"></span><output id="sample-gain-value"></output></label>`);
+waveSlot.insertAdjacentHTML("beforeend",`<div class="norm-guide">NORM</div><div class="peak-line" title="Drag to set sample peak relative to Normalise"><span></span></div>`);
+const levelKnob=$<HTMLInputElement>("#sample-gain"),peakLine=$(".peak-line");
+let pendingLevel:{buffer:AudioBuffer,percent:number}|undefined;
+function showLevel(){
+  const b=pads[selected].buffer;
+  const peak=b?samplePeak(b):0;
+  const percent=pendingLevel && pendingLevel.buffer===b?pendingLevel.percent:100*peak/normalPeak;
+  levelKnob.disabled=!peak;
+  levelKnob.value=String(percent);
+  updateKnob(levelKnob.id);
+  const label=percent.toFixed(1)+"%";
+  $("#sample-gain-value").textContent=label;
+  peakLine.style.display=peak?"block":"none";
+  peakLine.style.top=(50-Math.min(100,percent)*.45)+"%";
+  peakLine.querySelector("span")!.textContent=label;
+}
+function previewLevel(percent:number){
+  const buffer=pads[selected].buffer;
+  if(!buffer||!samplePeak(buffer))return;
+  // Retain a recoverable signal even at the bottom of the control.
+  pendingLevel={buffer,percent:Math.max(.1,Math.min(100,Math.round(percent*10)/10))};
+  showLevel();
+  drawWave();
+}
+function applyLevel(){
+  const edit=pendingLevel;
+  pendingLevel=undefined;
+  if(!edit||pads[selected].buffer!==edit.buffer)return;
+  const {buffer:b,percent}=edit;
+  const target=normalPeak*percent/100,scale=target/samplePeak(b);
+  if(Math.abs(scale-1)<1e-6)return;
+  const out=new AudioBuffer({length:b.length,numberOfChannels:b.numberOfChannels,sampleRate:b.sampleRate});
+  for(let c=0;c<b.numberOfChannels;c++){
+    const src=b.getChannelData(c),dst=out.getChannelData(c);
+    for(let i=0;i<src.length;i++)dst[i]=src[i]*scale;
+  }
+  peaks.set(out,target);
+  checkpoint();
+  pads[selected].buffer=out;
+  engine.changed(selected);
+  render();
+  syncEditor();
+}
+function cancelLevel(){pendingLevel=undefined;showLevel();drawWave();}
+let lineOrigin=0;
+peakLine.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  e.preventDefault();
+  peakLine.setPointerCapture(e.pointerId);
+  const r=peakLine.getBoundingClientRect();
+  lineOrigin=e.clientY-r.top-r.height/2;
+};
+peakLine.onpointermove=e=>{
+  if(!peakLine.hasPointerCapture(e.pointerId))return;
+  const r=wave.getBoundingClientRect();
+  previewLevel((.5-(e.clientY-lineOrigin-r.top)/r.height)/.0045);
+};
+peakLine.onpointerup=levelKnob.onpointerup=applyLevel;
+peakLine.onpointercancel=levelKnob.onpointercancel=cancelLevel;
+editDialog.addEventListener("close",cancelLevel);
+levelKnob.oninput=()=>previewLevel(Number(levelKnob.value));
+levelKnob.onchange=applyLevel;
+for(const id of ["sample-gain","tune","speed","stretch","attack","release"]){
   const input=$<HTMLInputElement>("#"+id), label=input.closest("label")!;
   const fade=id==="attack"||id==="release";
   if(fade){
@@ -1487,12 +1568,14 @@ cross.firstChild!.textContent="LOOP X-FADE (s) ";
 face.querySelector(".topline")!.insertBefore(cross,face.querySelector(".popup-close"));
 const actions=Array.from(actionGrid.querySelectorAll("button"));
 for(const index of [0,1,3,2,4,5,6,14,9,10,11,12,8,7,13])actionGrid.append(actions[index]);
+face.querySelector(".popup-close")!.before(actions[11],actions[12]);
 const timeFields=face.querySelectorAll(".times output");
 function formatTime(seconds:number){
   const ms=Math.round(seconds*1000);
   return Math.floor(ms/60000)+":"+((ms%60000)/1000).toFixed(3).padStart(6,"0");
 }
 function syncEditor(){
+  showLevel();
   const p=pads[selected],d=p.buffer?.duration??0;
   $("#sample-title").textContent="PAD "+String(selected+1).padStart(2,"0")+" : "+p.name;
   $("#sample-character").textContent=characterReadout.textContent;
@@ -1552,18 +1635,25 @@ editorStyle.textContent=`
   & em{color:#eee;font:bold italic 2.4cqw Arial}
   & .crossfade-setting{margin-left:auto;font-size:1.15cqw;color:#e3ce9f}
   & .crossfade-setting input{width:6.5cqw;background:#080b0c;color:#ffc554;font:1.15cqw monospace;border:1px solid #494741}
-  & .topline button{width:3.6cqw!important;font-size:2.3cqw!important}
+  & .topline span{font:bold 2.2cqw Arial,sans-serif}
+  & .topline button:not(.popup-close){width:7cqw!important;height:72%!important}
+  & .topline .popup-close{width:3.6cqw!important;font-size:2.3cqw!important}
   & .screen{display:grid;grid-template-rows:16% 70% 14%;background:#03090b;border:.85cqw solid #30353b;
     border-radius:.8cqw;box-shadow:0 2px 6px #000,inset 0 0 5px #000;padding:0 1.4cqw;color:#ffc554;font:1.55cqw monospace}
   & .screen>div{justify-content:space-between;white-space:nowrap}
   & #sample-title{overflow:hidden;text-overflow:ellipsis}
   & small,& .screen>div:last-child{font-size:1.16cqw;flex-shrink:0}
-  & #wave-slot{height:100%;border-block:1px solid #967f48}
+  & .norm-guide,& .peak-line{position:absolute;left:4%;right:4%;font:bold 1cqw monospace;line-height:1.55cqw}
+  & .norm-guide{top:5%;border-top:1px dashed #fff2c4aa;text-align:right;color:#fff2c4;pointer-events:none;text-shadow:0 1px 3px black}
+  & .peak-line{transform:translateY(-50%);height:2.5cqw;touch-action:none;cursor:ns-resize;color:#8effea}
+  & .peak-line:before{content:"";position:absolute;top:50%;width:100%;height:2px;box-shadow:0 1px 2px #000;background:currentColor}
+  & .peak-line span{position:absolute;left:0;top:50%;transform:translateY(-50%);padding:0 .45cqw;background:#103736;border:1px solid;border-radius:.25cqw}
+  & #wave-slot{position:relative;height:100%;border-block:1px solid #967f48}
   & canvas{touch-action:none;cursor:ew-resize}
   & section{display:grid;position:static;gap:.55cqw;background:#191d20;border:1px solid #53575a;border-radius:.6cqw;padding:.55cqw;box-shadow:0 2px 5px #000}
   & b{grid-column:1/-1;background:linear-gradient(#fff5d8,#d4bd90);color:#121315;padding:.28cqw .6cqw;border-radius:.3cqw;line-height:2cqw;text-align:left}
   & .banks{display:grid;grid-template-columns:36fr 23fr 41fr;gap:1cqw}
-  & .banks section{grid-template-rows:2.6cqw 1fr;grid-auto-flow:column;grid-template-columns:repeat(3,1fr)}
+  & .banks section{grid-template-rows:2.6cqw 1fr;grid-auto-flow:column;grid-template-columns:repeat(4,1fr)}
   & #fade-bank{grid-template-columns:repeat(2,1fr)}
   & .rotary{padding-bottom:.5cqw;display:flex;flex-direction:column;align-items:center;justify-content:space-around;font-size:1.35cqw;width:auto;height:auto}
   & .knob{display:block;position:relative;width:5.3cqw;height:5.3cqw;border:.38cqw solid #46494a;border-radius:50%;background:linear-gradient(#363a3c,#0b0d0f);box-shadow:0 .3cqw .6cqw black,inset 0 1px 2px #999;transform:none}
@@ -1577,7 +1667,7 @@ editorStyle.textContent=`
   & .character-fidelity{font-size:1.1cqw}
   & .character-fidelity input{flex:1;accent-color:#ffc343}
   & .sample-actions{grid-column:2;grid-row:2/4;grid-template-rows:2.6cqw 1fr;gap:1cqw}
-  & .sample-action-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(8,1fr)}
+  & .sample-action-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(7,1fr)}
   & .sample-action-grid button:last-child{grid-column:1/-1;background:linear-gradient(#864e45,#4c2626)}
   & .editor-footer{background:none;gap:.8cqw}
   & .editor-footer button{height:92%!important;flex:1;font-size:1.6cqw!important}
