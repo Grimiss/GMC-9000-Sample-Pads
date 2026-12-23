@@ -2165,3 +2165,22 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .record-source-dialog meter {width:100%;height:18px;accent-color:#548b72;}
 .record-source-actions {display:flex;gap:8px;flex-wrap:wrap;}
 .record-source-actions button {flex:1;padding:8px;font-size:12px;}
+
+/* Obsidian finishing pass: preserve the established panel geometry. */
+.machine > .brand:after {content:none!important;}
+.machine > .brand > span {background:#eab044;color:#141619!important;padding:5px 7px;font-size:15px;line-height:20px;font-weight:800;letter-spacing:0;text-shadow:none;white-space:nowrap;}
+.machine > .performance-nav {top:294px!important;}
+.machine > .midi-clock-panel {top:454px!important;}
+.machine > .pedalboard-note {top:544px!important;align-content:center;}
+.machine > .volume {top:602px!important;}
+.machine > .lcd-case .lcd {padding:8px 12px;}
+.machine > .lcd-case .lcd-name {font-size:17px;}
+.machine > .lcd-case #lcd-name {max-width:53%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom;}
+.machine > .lcd-case .character-readout {top:12px;bottom:auto;right:12px;font-size:10px;}
+.machine > .lcd-case .console-mode-readout {left:auto;right:12px;bottom:25px;font-size:11px;text-align:right;}
+.machine > .lcd-case #status {left:12px;right:12px;bottom:9px;width:auto;max-width:none;text-align:right;transform:none;font-size:10px;}
+.machine > .console-mixer .mix-name-display {padding-inline:4px;margin-top:-2px;}
+.machine > .console-mixer .mix-switches {margin-top:4px;}
+.machine > .console-mixer .mix-fader {flex-basis:139px;height:139px;min-height:139px;max-height:139px;}
+.machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:139px;min-height:139px;max-height:139px;}
+.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:139px;}
