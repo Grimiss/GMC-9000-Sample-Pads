@@ -2014,10 +2014,15 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .mix-name-track {display:inline-flex;align-items:center;gap:14px;width:max-content;white-space:nowrap;}
 .mix-name-track span:last-child {display:none;}
 .mix-name-display.scrolling {text-align:left;}
-.mix-name-display.scrolling .mix-name-track {animation:pad-name-scroll var(--name-duration,5s) linear infinite;}
-.mix-name-display.scrolling .mix-name-track span:last-child {display:inline;}
+.mix-name-display.scrolling:hover .mix-name-track {animation:pad-name-scroll var(--name-duration,5s) linear infinite;}
+.mix-name-display.scrolling:hover .mix-name-track span:last-child {display:inline;}
 @keyframes pad-name-scroll{from{transform:translateX(0);}to{transform:translateX(calc(-1 * var(--name-distance,60px)));}}
 @media(prefers-reduced-motion:reduce){.mix-name-display.scrolling .mix-name-track{animation:none;}}
 .machine > .console-mixer .mix-fader {padding-top:0;}
 .machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter {height:122px;}
 .machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:122px;}
+
+.machine > .pad-bed .pad.playing {background:linear-gradient(#315d39,#203c29);border-color:#72d88a;box-shadow:0 0 9px #398b50;}
+.machine > .pad-bed .pad.capturing {background:linear-gradient(#923b34,#592420);border-color:#ff6650;box-shadow:0 0 12px #f54b37;}
+#menu-dialog {background:#292a27;color:#e8dfca;border:1px solid #82755d;accent-color:#e9b64e;}
+#menu-dialog select {background:#171815;color:#e8dfca;}
