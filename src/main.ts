@@ -2136,3 +2136,20 @@ padStyle.textContent+=`
   color:#202429;text-shadow:none;font-weight:bold;
 }
 `;
+
+// Match the visible logo, allowing for its transparent margins and platform font metrics.
+void document.fonts.ready.then(() => {
+  const model = $(".brand strong");
+  const badge = $(".brand > span");
+  const width = Math.round(reelMark.offsetWidth * .94);
+  for (const line of [model, badge]) {
+    line.style.width = "max-content";
+    line.style.letterSpacing = "0px";
+    const inset = line === badge ? 14 : 0;
+    const tracking = (width - inset - line.offsetWidth) / ((line.textContent?.length ?? 2) - 1);
+    line.style.width = width + "px";
+    line.style.letterSpacing = tracking + "px";
+    line.style.textIndent = tracking + "px";
+  }
+});
+
