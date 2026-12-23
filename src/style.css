@@ -2067,3 +2067,17 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 /* LCD direction controls match the amber on-screen tool buttons. */
 .machine .lcd .wave-playback-controls button {height:19px!important;min-height:19px!important;width:auto!important;padding:0 12px!important;border-radius:999px!important;background:#eab044!important;color:#17170f!important;border:1px solid #eab044!important;box-shadow:none!important;text-shadow:none!important;font:bold 12px monospace!important;line-height:17px!important;}
 .machine .lcd .wave-playback-controls button.lit {background:#fff0a0!important;color:#17170f!important;box-shadow:0 0 5px #eab04488!important;}
+
+/* Align the lower instrument bank and enlarge the performance timeline. */
+.machine > .pad-bed {left:1076px;top:324px;width:500px;height:500px;align-content:end;justify-content:end;box-sizing:border-box;}
+.machine > .console-mixer {left:240px;top:550px;width:826px;height:274px;}
+.machine > .lcd-case {left:240px;top:324px;width:826px;height:216px;}
+.machine > .lcd-case .lcd {height:190px;}
+.machine > .lcd-case .wave-area {height:83px;}
+.machine > .lcd-case #waveform {height:81px;}
+.machine > .performance-view {height:302px;}
+.machine > .performance-view .timeline-track,.machine > .performance-view .timeline-track canvas {height:252px;}
+.machine > .performance-view .timeline-lengths {height:252px!important;grid-template-rows:20.16px repeat(9,25.2px)!important;}
+.machine > .performance-view .timeline-lane-controls {height:25.2px!important;}
+.machine > .performance-view .timeline-lane-controls button,.machine > .performance-view .timeline-lane-controls input {height:20px!important;font-size:12px!important;}
+.machine > .console-mixer .mix-fader input,.machine > .console-mixer .mix-fader meter,.machine > .console-mixer .mix-fader input::-webkit-slider-runnable-track {height:100px;}
