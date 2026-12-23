@@ -222,6 +222,7 @@ export class StudioUI {
       app.checkpoint();
       const p = pads[app.selected()];
       p.mode = this.input("v2-mode").value as Pad["mode"];
+      if (p.mode !== "CYCLE") p.pingPong = false;
       p.loop = p.mode !== "ONE SHOT";
       if (p.mode === "LOOP" && p.crossfade === undefined) p.crossfade = 0.005;
       if (!p.loop) {

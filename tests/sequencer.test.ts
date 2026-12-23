@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { phaseAt, regionDuration, randomCounts } from "../src/state.ts";
+import { phaseAt, regionDuration, randomCounts, defaultSequenceSteps, sequenceIntervalDuration, pingPongPosition, copyPingPong } from "../src/state.ts";
 test("five second sample: three plays then three rests", () => {
   for (const t of [0, 4.99, 5, 14.99, 30])
     assert.equal(phaseAt(t, 5, 3, 3).audible, true);
@@ -26,4 +26,20 @@ test("random ranges include exact lower and upper limits", () => {
     const r = randomCounts();
     assert.ok(r.play >= 1 && r.play <= 20 && r.rest >= 0 && r.rest <= 20);
   }
+});
+
+test("each fresh pad has sixteen independent enabled steps", () => {
+  const a=defaultSequenceSteps(), b=defaultSequenceSteps();
+  assert.equal(a.length,16);
+  assert.ok(a.every(Boolean));
+  a[1]=false;
+  assert.equal(b[1],true);
+});
+test("ping pong consumes two passes per enabled or silent step and advances after the return", () => {
+  assert.equal(sequenceIntervalDuration(2,true),4);
+  assert.equal(sequenceIntervalDuration(2,false),2);
+  assert.deepEqual([0,.25,.5,.75,1].map(pingPongPosition),[0,.5,1,.5,0]);
+  const source=Float32Array.from([9,1,2,3,8]), out=new Float32Array(6);
+  copyPingPong(source,out,1,3);
+  assert.deepEqual(Array.from(out),[1,2,3,3,2,1]);
 });

@@ -1,8 +1,8 @@
 import type { Pad } from "../state";
 import type { EventState } from "../events/core";
 export type PadMode = "ONE SHOT" | "LOOP" | "CYCLE";
-export const modeOf = (p: Pick<Pad, "loop" | "mode">): PadMode =>
-  p.mode ?? (p.loop ? "CYCLE" : "ONE SHOT");
+export const modeOf = (p: Pick<Pad, "loop" | "mode" | "pingPong">): PadMode =>
+  p.pingPong && p.mode === "LOOP" ? "CYCLE" : p.mode ?? (p.loop ? "CYCLE" : "ONE SHOT");
 export const padDefaults = {
   pitch: 0,
   stretch: 1,

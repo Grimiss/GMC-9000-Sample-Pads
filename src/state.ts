@@ -97,3 +97,24 @@ export const settings = (p: Pad): PadSettings => {
   const { buffer, ...s } = p;
   return s;
 };
+
+
+/** New performance lanes start fully enabled; each pad owns its own pattern. */
+export function defaultSequenceSteps(): boolean[] {
+  return Array<boolean>(16).fill(true);
+}
+/** Each ping-pong step contains one complete forward and reverse pass. */
+export function sequenceIntervalDuration(oneWaySeconds: number, pingPong: boolean): number {
+  return oneWaySeconds * (pingPong ? 2 : 1);
+}
+export function pingPongPosition(progress: number): number {
+  const x = Math.max(0, Math.min(1, progress));
+  return x < 0.5 ? x * 2 : 2 - x * 2;
+}
+/** Copy one trimmed region in forward/reverse order into a two-pass buffer. */
+export function copyPingPong(input: Float32Array, output: Float32Array, start: number, length: number) {
+  for (let j = 0; j < length; j++) {
+    output[j] = input[start + j];
+    output[length + j] = input[start + length - 1 - j];
+  }
+}

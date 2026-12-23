@@ -26,6 +26,7 @@ try {
           els.map((e) => e.dataset.trigger).join(",") === "6,7,8,3,4,5,0,1,2",
       ),
   );
+  check("All nine performance lanes start fully enabled",await page.locator(".seq-step.on").count()===144);
   // Real mono and stereo PCM WAVs, with distinct durations and pitches.
   function wav(seconds, channels = 1) {
     const rate = 44100,
@@ -103,6 +104,8 @@ try {
       pads[i].rest = 1;
       pads[i].armed = true;
     }
+    // Remove one step from the first pad, while the second remains fully enabled.
+    document.querySelector('[data-lane="0"][data-step="1"]').click();
     await engine.play();
   });
   await page.waitForTimeout(70);
@@ -129,7 +132,8 @@ try {
     undefined,
     { timeout: 3000, polling: 10 },
   );
-  check("Independent PLAY / REST phases", await independent.jsonValue());
+  check("Independent enabled / resting sequence steps", await independent.jsonValue());
+  await page.evaluate(()=>document.querySelector('[data-lane="0"][data-step="1"]').click());
   await page.click("#pause");
   const paused = await page.evaluate(
     () => window.testEngine.context.currentTime,

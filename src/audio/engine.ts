@@ -1,7 +1,7 @@
-import { preparedRegion } from "./region";
-import { modeOf, cycleAllowed, studio, type FXState } from "../v2/model";
-import { createEffects } from "./effects";
-import { pads, regionDuration, phaseAt } from "../state";
+import { preparedRegion } from "./region.ts";
+import { modeOf, cycleAllowed, studio, type FXState } from "../v2/model.ts";
+import { createEffects } from "./effects.ts";
+import { pads, regionDuration, phaseAt, sequenceIntervalDuration, pingPongPosition, copyPingPong } from "../state.ts";
 interface Voice {
   source: AudioBufferSourceNode;
   gain: GainNode;
@@ -11,6 +11,7 @@ interface Voice {
   owner: string;
   velocity: number;
   occurrence?: string;
+  pingPong: boolean;
   panner: StereoPannerNode;
 }
 /** AudioContext time is the sole transport clock. The timer only fills a look-ahead queue. */
@@ -54,7 +55,9 @@ export class Sampler {
   async stopAndDisarm(){await this.stop();for(const p of pads)p.armed=false;}
 
   overlapClock = new Map<number,{time:number,index:number,previous:boolean,decisions:Map<number,boolean>}>();
-  sequenceMarks = new Map<number,{time:number,index:number,duration:number}[]>();
+  sequenceMarks = new Map<number,{time:number,index:number,duration:number,audible:boolean}[]>();
+  /** Edits affect the next unscheduled step without resetting the running sample. */
+  invalidateSequenceSteps(id:number) { this.overlapClock.get(id)?.decisions.clear(); }
   sequenceStep: ((id:number,index:number)=>boolean)|null=null;
   sequenceReset: ((id:number)=>void)|null=null;
   private pingCache = new WeakMap<AudioBuffer, {key:string,buffer:AudioBuffer}>();
@@ -316,7 +319,8 @@ export class Sampler {
       reverse: p.reverse !== studio.fx.reverse,
       crossfade:0, ...(envelope?{fadeIn:0,fadeOut:0}:{}),
     });
-    if(p.pingPong && owner !== "step16" && !this.stepMode){
+    const pingPong=!!p.pingPong&&!this.stepMode;
+    if(pingPong){
       const base=prepared ?? p.buffer;
       const a=prepared?0:Math.floor(p.start*base.length);
       const n=prepared?base.length:Math.max(1,Math.floor(p.end*base.length)-a);
@@ -324,7 +328,7 @@ export class Sampler {
       if(cached?.key!==key){
       for(let ch=0;ch<base.numberOfChannels;ch++){
         const d=base.getChannelData(ch),o=out.getChannelData(ch);
-        for(let j=0;j<n;j++){o[j]=d[a+j];o[n+j]=d[a+n-1-j];}
+        copyPingPong(d,o,a,n);
       }
       this.pingCache.set(base,{key,buffer:out});}
       prepared=out;
@@ -410,6 +414,7 @@ export class Sampler {
       panner,
       velocity,
       occurrence,
+      pingPong,
     };
     this.voices.push(v);
     source.onended = () => {
@@ -496,15 +501,15 @@ export class Sampler {
         continue;
       const origin = this.origins.get(p.id);
       if (origin === undefined) continue;
-      const d = this.stepDuration(p.id)*(p.pingPong&&modeOf(p)!=="CYCLE"?2:1);
+      const d = sequenceIntervalDuration(this.stepDuration(p.id),!!p.pingPong);
       if((modeOf(p)==="CYCLE"&&this.sequenceStep)||(modeOf(p)==="LOOP"&&!p.pingPong)){
-        const sequence=modeOf(p)==="CYCLE",rate=p.speed*2**(studio.fx.pitch/12),x=Math.min(d/4,Math.max(0,p.crossfade??.01)/rate);
+        const sequence=modeOf(p)==="CYCLE",rate=p.speed*2**(studio.fx.pitch/12),x=p.pingPong?0:Math.min(d/4,Math.max(0,p.crossfade??.01)/rate);
         let clock=this.overlapClock.get(p.id);if(!clock){clock={time:origin,index:0,previous:false,decisions:new Map()};this.overlapClock.set(p.id,clock);}
         const active=(n:number)=>{if(!sequence)return true;if(!clock!.decisions.has(n))clock!.decisions.set(n,this.sequenceStep!(p.id,n));return clock!.decisions.get(n)!;};
         let guard=0;while(clock.time<now+.12&&guard++<128){
-          const n=clock.index,on=active(n),next=active(n+1),overlap=on&&next?x:0,span=d-overlap,t=clock.time;
-          const marks=this.sequenceMarks.get(p.id)??[];marks.push({time:t,index:n,duration:span});while(marks.length>2&&marks[1].time<=now)marks.shift();this.sequenceMarks.set(p.id,marks);
-          if(on&&t>=now-.025)this.voice(p.id,Math.max(t,now),0,sequence?"step16":"seq",1,undefined,false,{attack:clock.previous?x:(p.fadeIn??0)/rate,release:next?x:(p.fadeOut??0)/rate,crossIn:clock.previous&&x>0,crossOut:next&&x>0});
+          const n=clock.index,on=active(n),next=x>0&&active(n+1),overlap=on&&next?x:0,span=d-overlap,t=clock.time;
+          const marks=this.sequenceMarks.get(p.id)??[];marks.push({time:t,index:n,duration:span,audible:on});while(marks.length>2&&marks[1].time<=now)marks.shift();this.sequenceMarks.set(p.id,marks);
+          if(on&&t>=now-.025)this.voice(p.id,Math.max(t,now),0,sequence?"step16":"seq",1,undefined,false,{attack:clock.previous&&x>0?x:(p.fadeIn??0)/rate,release:next?x:(p.fadeOut??0)/rate,crossIn:clock.previous&&x>0,crossOut:next&&x>0});
           clock.previous=on;clock.index++;clock.time+=span;clock.decisions.delete(n);
         }continue;
       }
@@ -551,21 +556,28 @@ export class Sampler {
       this.next.set(p.id, n);
     }
   }
-  playbackPosition(id:number) { if(!this.context)return undefined; const now=this.context.currentTime; const v=this.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0]; if(!v)return undefined; const rate=v.source.playbackRate.value; const d=(v.source.loop?v.source.loopEnd-v.source.loopStart:(v.end-v.start)*rate)/rate; if(!(d>0))return undefined; const x=((now-v.start)%d)/d; return pads[id].pingPong&&!this.stepMode&&v.owner!=="step16"?(x<.5?x*2:2-x*2):x; }
+  playbackPosition(id:number) { if(!this.context)return undefined; const now=this.context.currentTime; const v=this.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0]; if(!v)return undefined; const rate=v.source.playbackRate.value; const d=(v.source.loop?v.source.loopEnd-v.source.loopStart:(v.end-v.start)*rate)/rate; if(!(d>0))return undefined; const x=((now-v.start)%d)/d; return v.pingPong?pingPongPosition(x):x; }
   phase(id: number) {
     const p = pads[id],
       o = this.origins.get(id);
     if (!p.buffer || o === undefined || this.status === "stopped") return null;
+    if(modeOf(p)==="CYCLE"&&this.sequenceStep){
+      const now=this.context.currentTime;
+      const mark=this.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];
+      if(!mark||!p.armed)return {audible:false,interval:0,position:0,remaining:1};
+      const progress=Math.max(0,Math.min(1,(now-mark.time)/mark.duration));
+      return {audible:mark.audible&&now<mark.time+mark.duration,interval:mark.index,position:p.pingPong&&mark.audible?pingPongPosition(progress):progress,remaining:1};
+    }
     const phase = phaseAt(
       this.context.currentTime - o,
-      this.stepDuration(id)*(p.pingPong?2:1),
+      sequenceIntervalDuration(this.stepDuration(id),!!p.pingPong),
       modeOf(p) === "LOOP" ? 1 : p.play,
       modeOf(p) === "LOOP" ? 0 : p.rest,
     );
     const cycle = Math.floor(phase.interval / (p.play + p.rest));
     if (modeOf(p) === "CYCLE" && this.decisions.get(`${id}/${cycle}`) === false)
       phase.audible = false;
-    if(p.pingPong)phase.position=phase.position<.5?phase.position*2:2-phase.position*2;
+    if(p.pingPong)phase.position=pingPongPosition(phase.position);
     return phase;
   }
   clearTails() {

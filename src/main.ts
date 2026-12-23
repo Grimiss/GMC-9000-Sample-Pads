@@ -13,6 +13,8 @@ import "./style.css";
 import {
   pads,
   randomCounts,
+  defaultSequenceSteps,
+  pingPongPosition,
   settings,
   type Pad,
   type PadSettings,
@@ -279,6 +281,7 @@ $("#loop").onclick = () => {
   const p = pads[selected],
     modes = ["ONE SHOT", "LOOP", "CYCLE"] as const;
   p.mode = modes[(modes.indexOf(modeOf(p)) + 1) % 3];
+  if (p.mode !== "CYCLE") p.pingPong = false;
   p.loop = p.mode !== "ONE SHOT";
   if (p.mode === "LOOP" && p.crossfade === undefined) p.crossfade = 0.01;
   if (!p.loop) {
@@ -310,6 +313,7 @@ $("#f0").onclick = () => {
 $("#f1").onclick = () => {
   checkpoint();
   pads[selected].reverse = !pads[selected].reverse;
+  if (pads[selected].reverse) pads[selected].pingPong = false;
   engine.changed(selected);
   render();
   message(pads[selected].reverse ? "REVERSE ON" : "REVERSE OFF");
@@ -603,7 +607,7 @@ setInterval(() => {
       engine.playbackPosition(id)!==undefined && engine.context?.state==="running",
     );
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
-    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse&&modeOf(p)!=="CYCLE"?"REVERSE":modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
+    const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":modeOf(p)==="CYCLE"?"SEQUENCE":modeOf(p)):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
       ? (audioInput.recording && recordPad === id ? "RECORDING · TAP TO FINISH" : "TAP TO RECORD")
       : !p.armed
@@ -1064,7 +1068,7 @@ setInterval(()=>{
  const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(44,y,950,22);tx.fillStyle="#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
  const x=48,z=990,w=z-x;
- if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const elapsed=running&&mark?mark.index+Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running?Math.floor(elapsed)%lane.length:-1;for(let k=0;k<16;k++){const a=x+k*w/16;tx.fillStyle=lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/16-3,16);if(k===j){tx.fillStyle="#fff0ba";tx.fillRect(a+(elapsed%1)*(w/16-3),y+2,2,18);}}}else{
+ if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<16;k++){const a=x+k*w/16;tx.fillStyle=k<lane.length&&lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/16-3,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/16-3),y+2,2,18);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1098,7 +1102,7 @@ proxy("NORMALISE","normalise");proxy("TRIM SILENCE","silence");proxy("AUTO-CHOP"
 action("MAKE MONO",()=>safely(async()=>{const p=pads[selected],b=p.buffer;if(!b||b.numberOfChannels===1)return;await engine.init();const out=engine.context.createBuffer(1,b.length,b.sampleRate),d=out.getChannelData(0);for(let c=0;c<b.numberOfChannels;c++){const src=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=src[i]/b.numberOfChannels;}checkpoint();p.buffer=out;engine.changed(selected);render();}));
 proxy("BOUNCE / RESAMPLE","front-resample");proxy("EXPORT","front-export");proxy("IMPORT","front-import");proxy("COPY","copy");proxy("PASTE","paste");proxy("UNDO","undo");proxy("REDO","redo");proxy("DELETE SAMPLE","clear");proxy("OVERDUB","overdub");
 const modesBar=document.createElement("div");modesBar.className="sample-modes";
-for(const mode of ["ONE SHOT","LOOP","CYCLE"] as const){const b=document.createElement("button");b.textContent=mode==="CYCLE"?"SEQUENCE":mode;b.dataset.mode=mode;b.onclick=()=>{if(mode==="CYCLE"){editDialog.close();openPadSequence(selected);return;}checkpoint();const p=pads[selected];engine.cancel(selected);p.armed=false;p.mode=mode;p.loop=mode!=="ONE SHOT";render();refreshMode();};modesBar.append(b);}
+for(const mode of ["ONE SHOT","LOOP","CYCLE"] as const){const b=document.createElement("button");b.textContent=mode==="CYCLE"?"SEQUENCE":mode;b.dataset.mode=mode;b.onclick=()=>{if(mode==="CYCLE"){editDialog.close();openPadSequence(selected);return;}checkpoint();const p=pads[selected];engine.cancel(selected);p.armed=false;p.mode=mode;p.pingPong=false;p.loop=mode!=="ONE SHOT";render();refreshMode();};modesBar.append(b);}
 const cross=document.createElement("label");cross.className="crossfade-setting";cross.innerHTML='X-FADE (s) <input type="number" min="0" max="10" step=".001" value="0">';const crossInput=cross.querySelector("input")!;crossInput.onchange=()=>{checkpoint();pads[selected].crossfade=Math.max(0,Math.min(10,Number(crossInput.value)||0));engine.changed(selected);};
 editorContent.prepend(modesBar,cross);
 function refreshMode(){const p=pads[selected],mode=seqMode?"ONE SHOT":modeOf(p);modesBar.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.dataset.mode===mode));cyclePanel.classList.toggle("expanded",false);cross.hidden=mode==="ONE SHOT";if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??.01);}
@@ -1125,14 +1129,14 @@ $("#stop").textContent="STOP ALL";
 const playbackPanel=document.createElement("section");playbackPanel.className="physical-playback";machine.append(playbackPanel);
 for(const label of ["ONE SHOT","LOOP","SEQUENCE","PING PONG","REVERSE"]){
  const b=document.createElement("button");b.textContent=label;playbackPanel.append(b);
- b.onclick=()=>{if(label==="SEQUENCE"){openPadSequence(selected);return;}checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong){p.reverse=false;p.mode="LOOP";p.loop=true;}engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
+ b.onclick=()=>{if(label==="SEQUENCE"){openPadSequence(selected);return;}checkpoint();const p=pads[selected];if(label==="ONE SHOT"||label==="LOOP"){p.mode=label;p.pingPong=false;p.loop=label==="LOOP";engine.cancel(selected);p.armed=false;}else if(label==="PING PONG"){p.pingPong=!p.pingPong;if(p.pingPong){p.reverse=false;p.mode="CYCLE";p.loop=true;}engine.changed(selected);}else{p.reverse=!p.reverse;if(p.reverse)p.pingPong=false;engine.changed(selected);}render();};
 }
-setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",modeOf(p)==="CYCLE",!!p.pingPong&&modeOf(p)!=="CYCLE",p.reverse][i]));},100);
+setInterval(()=>{const p=pads[selected];Array.from(playbackPanel.querySelectorAll("button")).forEach((b,i)=>b.classList.toggle("lit",[modeOf(p)==="ONE SHOT",modeOf(p)==="LOOP",modeOf(p)==="CYCLE",!!p.pingPong,p.reverse][i]));},100);
 
 
 /* Amber 21: dual performance and independent step sequencer */
 
-const lanes=Array.from({length:9},()=>({steps:Array<boolean>(16).fill(false),rnd:false,chance:50,renew:false,length:16,next:0,index:0,marks:[] as {time:number,step:number,duration:number}[]}));
+const lanes=Array.from({length:9},()=>({steps:defaultSequenceSteps(),rnd:false,chance:50,renew:false,length:16,next:0,index:0,marks:[] as {time:number,step:number,duration:number}[]}));
 const seqHeader=document.createElement("div");seqHeader.className="seq-header";
 seqHeader.innerHTML='<button>PERFORMANCE</button><button>SEQ-16</button><span class="seq-controls"><button>PLAY</button><button>STOP</button><span> SAMPLE TIME</span></span>';
 timeline.prepend(seqHeader);
@@ -1142,15 +1146,15 @@ const seqControls=seqHeader.querySelector<HTMLElement>(".seq-controls")!;
 const seqGrid=document.createElement("div");seqGrid.className="seq-grid";timeline.append(seqGrid);
 const laneButtons:HTMLButtonElement[][]=[];
 const randomButtons:HTMLButtonElement[]=[];
-function fillLane(id:number,mode:"all"|"clear"|"random"){const lane=lanes[id];lane.steps.forEach((_,j)=>{lane.steps[j]=j<lane.length&&(mode==="all"||(mode==="random"&&Math.random()*100<lane.chance));laneButtons[id][j].classList.toggle("on",lane.steps[j]);});}
+function fillLane(id:number,mode:"all"|"clear"|"random",renewing=false){const lane=lanes[id];lane.steps.forEach((_,j)=>{lane.steps[j]=j<lane.length&&(mode==="all"||(mode==="random"&&Math.random()*100<lane.chance));laneButtons[id][j].classList.toggle("on",lane.steps[j]);});if(!renewing)engine.invalidateSequenceSteps(id);}
 function setRandom(id:number,on:boolean){lanes[id].rnd=on;lanes[id].renew=false;randomButtons[id].classList.toggle("lit",on);}
 
 for(let id=0;id<9;id++){
  const lane=lanes[id],row=document.createElement("div");row.className="seq-row";seqGrid.append(row);
  const number=document.createElement("button");number.textContent=String(id+1).padStart(2,"0");row.append(number);
- number.onclick=()=>{const n=prompt("Sequence length (1–16)",String(lane.length));if(n===null)return;lane.length=Math.max(1,Math.min(16,Math.round(Number(n)||16)));lane.index%=lane.length;};
+ number.onclick=()=>{const n=prompt("Sequence length (1–16)",String(lane.length));if(n===null)return;lane.length=Math.max(1,Math.min(16,Math.round(Number(n)||16)));lane.index%=lane.length;engine.invalidateSequenceSteps(id);};
  const buttons:HTMLButtonElement[]=[];laneButtons.push(buttons);
- for(let j=0;j<16;j++){const b=document.createElement("button");b.className="seq-step";b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
+ for(let j=0;j<16;j++){const b=document.createElement("button");b.className="seq-step";b.classList.toggle("on",lane.steps[j]);b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
  const all=document.createElement("button");all.textContent="ALL";all.onclick=()=>{setRandom(id,false);fillLane(id,"all");};row.append(all);
  const rnd=document.createElement("button");rnd.textContent="RND";randomButtons.push(rnd);rnd.onclick=()=>{setRandom(id,!lane.rnd);if(lane.rnd)fillLane(id,"random");};row.append(rnd);
  const clr=document.createElement("button");clr.textContent="CLR";clr.onclick=()=>{setRandom(id,false);fillLane(id,"clear");};row.append(clr);
@@ -1161,14 +1165,14 @@ const sequenceDialog=document.createElement("dialog");sequenceDialog.className="
 const sequenceTitle=document.createElement("h3");sequenceDialog.append(sequenceTitle);
 const closeSequence=document.createElement("button");closeSequence.textContent="CLOSE";closeSequence.onclick=()=>sequenceDialog.close();sequenceDialog.append(closeSequence,seqGrid);
 seqHeader.remove();seqGrid.hidden=false;
-function openPadSequence(id:number){select(id);const p=pads[id];if(modeOf(p)!=="CYCLE"){checkpoint();engine.cancel(id);p.mode="CYCLE";p.loop=true;p.pingPong=false;p.armed=false;render();}sequenceTitle.textContent="PAD "+String(id+1).padStart(2,"0")+" — SEQUENCE";Array.from(seqGrid.children).forEach((row,i)=>(row as HTMLElement).hidden=i!==id);if(!sequenceDialog.open)sequenceDialog.showModal();}
-engine.sequenceStep=(id,n)=>{const lane=lanes[id],j=n%lane.length;if(n>0&&j===0&&lane.rnd)fillLane(id,"random");return lane.steps[j];};
+function openPadSequence(id:number){select(id);const p=pads[id];if(modeOf(p)!=="CYCLE"){checkpoint();engine.cancel(id);p.mode="CYCLE";p.loop=true;p.armed=false;render();}sequenceTitle.textContent="PAD "+String(id+1).padStart(2,"0")+" — SEQUENCE";Array.from(seqGrid.children).forEach((row,i)=>(row as HTMLElement).hidden=i!==id);if(!sequenceDialog.open)sequenceDialog.showModal();}
+engine.sequenceStep=(id,n)=>{const lane=lanes[id],j=n%lane.length;if(n>0&&j===0&&lane.rnd)fillLane(id,"random",true);return lane.steps[j];};
 engine.sequenceReset=id=>{lanes[id].marks=[];};
 function startSteps(){return engine.play();}
 function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
-setInterval(()=>{if(!engine.context)return;const now=engine.context.currentTime;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const elapsed=running&&mark?mark.index+Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running?Math.floor(elapsed)%lane.length:-1;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(elapsed%1*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});},25);
+setInterval(()=>{if(!engine.context)return;const now=engine.context.currentTime;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);});});},25);
 tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250;const id=Math.floor((y-20)/25);if(id>=0&&id<9&&modeOf(pads[id])==="CYCLE")openPadSequence(id);});
-function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps[j]=value;b.classList.toggle("on",value);}
+function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps[j]=value;b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));}
 let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
 seqGrid.addEventListener("pointermove",e=>{if(e.pointerId!==paintPointer)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLButtonElement>(".seq-step");if(b&&seqGrid.contains(b))paintStep(b,paintValue);});
