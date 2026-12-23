@@ -200,7 +200,7 @@ document.querySelectorAll<HTMLElement>("[data-trigger]").forEach(
           return;
         }
         if (!pads[id].buffer && !midiEditor?.timeline.armed) {
-          $("#rec").click();
+          openRecordingSource(id);
           return;
         }
         await ready();
@@ -433,6 +433,7 @@ $("#redo").onclick = () => {
   }
 };
 $("#clear").onclick = () => {
+  if (!pads[selected].buffer || audioInput.recording || v2UI?.resampling || !confirm(`Clear sample on pad ${selected+1}?`)) return;
   checkpoint();
   engine.cancel(selected);
   Object.assign(pads[selected], {
@@ -591,6 +592,7 @@ setInterval(() => {
       phase = engine.phase(id);
     el.classList.toggle("empty", !p.buffer);
     el.classList.toggle("capturing", audioInput.recording && recordPad === id);
+    el.classList.toggle("recording", audioInput.recording && recordPad === id);
     drawPadPreview(el, p, engine.playbackPosition(id));
     el.classList.toggle(
       "playing",
@@ -599,7 +601,7 @@ setInterval(() => {
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
     const modeText=seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":sequenceRepeats(p)?"REPEAT":"PLAY ONCE"):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
-      ? (audioInput.recording && recordPad === id ? "RECORDING · TAP TO FINISH" : "TAP TO RECORD")
+      ? (audioInput.recording && recordPad === id ? `REC ${Math.max(0,engine.context.currentTime-audioInput.captureStarted).toFixed(1)}s · TAP TO FINISH` : "EMPTY · TAP TO RECORD")
       : !p.armed
         ? `${p.buffer.duration.toFixed(2)} SEC · READY`
         : engine.status === "paused"
@@ -1231,6 +1233,8 @@ for(const event of ["pointerup","pointercancel","lostpointercapture"])seqGrid.ad
 /* Studio host adapter: direct transport calls. Retain the legacy "dm"
    source key for compatibility; independent sample cycles are sample-timed. */
 export const gmcHost = {
+ registerRecordingSource:(name:string,node:AudioNode)=>{hostRecordingSources.set(name,node);},
+ unregisterRecordingSource:(name:string)=>{hostRecordingSources.delete(name);},
  unlock:()=>ready(),
  transport:async(command:"play"|"pause"|"stop")=>{await engine.receiveHostTransport(command);render();},
  setClock:async(source:"internal"|"studio"|"dm")=>{await engine.setClockSource(source==="internal"?"internal":"dm");render();},
@@ -1301,3 +1305,60 @@ sampleMenuBar.className="sample-menu-close-bar";sampleMenuBar.append(closeSample
 actionGrid.prepend(sampleMenuBar);
 document.addEventListener("click",e=>{if(actionMenu.open&&!actionMenu.contains(e.target as Node))actionMenu.open=false;});
 editDialog.addEventListener("close",()=>{actionMenu.open=false;});
+
+/* Obsidian sample controls and explicit capture source selection. */
+const hostRecordingSources=new Map<string,AudioNode>();
+let lastRecordingSource="external";
+const recordDialog=document.createElement("dialog");
+recordDialog.className="record-source-dialog";
+recordDialog.innerHTML='<h3>RECORD SAMPLE</h3><label>RECORDING SOURCE <select></select></label><label>INPUT DEVICE <select></select></label><label>INPUT LEVEL <meter min="0" max="1" value="0"></meter></label><p class="record-source-status">Select a source, then connect to check its level.</p><div class="record-source-actions"><button>CHECK INPUT</button><button>START RECORDING</button><button>CANCEL</button></div>';
+machine.append(recordDialog);
+const [sourceSelect,deviceSelect]=Array.from(recordDialog.querySelectorAll("select"));
+const [checkInput,startCapture,cancelCapture]=Array.from(recordDialog.querySelectorAll("button"));
+const inputMeter=recordDialog.querySelector("meter")!;
+const recordStatus=recordDialog.querySelector("p")!;
+let captureTarget=0, previewTap:AudioNode|null=null, previewAnalyser:AnalyserNode|null=null;
+function releasePreview(){if(previewTap&&previewAnalyser)previewTap.disconnect(previewAnalyser);previewTap=null;previewAnalyser=null;inputMeter.value=0;}
+function openRecordingSource(id:number){
+ if(recordBusy||audioInput.recording||v2UI?.resampling||v2UI?.exporting)return;
+ captureTarget=id;recordDialog.querySelector("h3")!.textContent="PAD "+String(id+1).padStart(2,"0")+" — RECORD SAMPLE";
+ sourceSelect.replaceChildren(new Option("External audio input","external"),new Option("Sampler output / resampling","sampler"));
+ for(const name of hostRecordingSources.keys())sourceSelect.add(new Option(name,"host:"+name));
+ sourceSelect.value=Array.from(sourceSelect.options).some(o=>o.value===lastRecordingSource)?lastRecordingSource:"external";
+ deviceSelect.replaceChildren(new Option("System default",""));
+ recordStatus.textContent="Select a source, then check input or start recording.";
+ recordDialog.showModal();sourceSelect.onchange?.(new Event("change"));
+ navigator.mediaDevices?.enumerateDevices().then(ds=>{if(!recordDialog.open)return;for(const d of ds.filter(d=>d.kind==="audioinput"&&d.deviceId))deviceSelect.add(new Option(d.label||"Audio input "+deviceSelect.options.length,d.deviceId));}).catch(()=>{});
+}
+sourceSelect.onchange=()=>{releasePreview();deviceSelect.disabled=sourceSelect.value!=="external";};
+deviceSelect.onchange=releasePreview;
+async function captureSource():Promise<AudioNode>{
+ await ready();
+ if(sourceSelect.value==="external"){await audioInput.connect(deviceSelect.value);audioInput.monitoring(false);$("#monitor").removeAttribute("checked");$<HTMLInputElement>("#monitor").checked=false;return audioInput.source!;}
+ if(sourceSelect.value==="sampler")return engine.output;
+ const node=hostRecordingSources.get(sourceSelect.value.slice(5));
+ if(!node||node.context!==engine.context)throw new Error("Studio source unavailable or uses a different audio context");
+ return node;
+}
+checkInput.onclick=()=>safely(async()=>{releasePreview();checkInput.disabled=true;startCapture.disabled=true;try{const tap=await captureSource();if(!recordDialog.open)return;previewTap=tap;previewAnalyser=engine.context.createAnalyser();tap.connect(previewAnalyser);recordStatus.textContent="Input connected · monitoring off";}finally{checkInput.disabled=false;startCapture.disabled=false;}});
+startCapture.onclick=()=>safely(async()=>{if(recordBusy||audioInput.recording||pads[captureTarget].buffer)return;recordBusy=true;startCapture.disabled=true;checkInput.disabled=true;try{const tap=previewTap??await captureSource();if(!recordDialog.open)return;releasePreview();recordPad=captureTarget;await audioInput.start(tap);lastRecordingSource=sourceSelect.value;$("#rec").classList.add("recording");recordDialog.close();message("RECORDING · TAP PAD TO FINISH");}finally{recordBusy=false;startCapture.disabled=false;checkInput.disabled=false;}});
+cancelCapture.onclick=()=>recordDialog.close();
+recordDialog.addEventListener("close",releasePreview);
+setInterval(()=>{if(!previewAnalyser||!recordDialog.open)return;const data=new Float32Array(previewAnalyser.fftSize);previewAnalyser.getFloatTimeDomainData(data);inputMeter.value=data.reduce((peak,v)=>Math.max(peak,Math.abs(v)),0);},80);
+const physicalSampleTools=document.createElement("section");physicalSampleTools.className="physical-sample-tools";
+machine.append(physicalSampleTools);
+const audition=document.createElement("button");audition.textContent="AUDITION";audition.onclick=()=>safely(async()=>{if(!pads[selected].buffer)return;await ready();await engine.trigger(selected,true);});
+const clearSample=document.createElement("button");clearSample.textContent="CLEAR SAMPLE";clearSample.onclick=()=>$("#clear").click();
+physicalSampleTools.append(editOpen,$("#front-import"),$("#front-resample"),$("#front-export"),...Array.from(playbackPanel.querySelectorAll("button")),audition,clearSample);
+physicalSampleTools.querySelectorAll("button").forEach(b=>b.removeAttribute("style"));
+toolsBar.classList.add("sample-tools-readout-only");
+setInterval(()=>physicalSampleTools.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(b=>refreshPlaybackButton(b,pads[selected])),100);
+document.querySelectorAll<HTMLElement>("[data-trigger]").forEach(el=>{
+ let timer=0,held=false,x=0,y=0;
+ const cancel=()=>{window.clearTimeout(timer);};
+ el.addEventListener("pointerdown",e=>{held=false;cancel();if(e.button!==0||midiEditor?.timeline.armed||audioInput.recording)return;x=e.clientX;y=e.clientY;timer=window.setTimeout(()=>{const id=Number(el.dataset.trigger);if(!pads[id].buffer)return;held=true;select(id);$("#clear").click();},650);});
+ el.addEventListener("pointermove",e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)cancel();});
+ for(const event of ["pointerup","pointercancel","pointerleave"])el.addEventListener(event,cancel);
+ el.addEventListener("click",e=>{if(held){held=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+ el.addEventListener("contextmenu",e=>e.preventDefault());
+});
