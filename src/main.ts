@@ -1378,8 +1378,8 @@ const audioMidiButton=nav.querySelector("button")!;audioMidiButton.textContent="
 nav.replaceChildren(audioMidiButton,inputSourceButton,loadProjectButton,saveProjectButton);
 nav.style.cssText="position:absolute;left:24px;top:280px;width:194px;display:grid;gap:6px;";
 nav.querySelectorAll("button").forEach(b=>b.style.cssText="height:34px!important;min-height:0!important;font-size:15px!important;");
-clockPanel.style.setProperty("top","440px","important");
-$(".pedalboard-note").style.setProperty("top","535px","important");
-$(".volume").style.setProperty("top","585px","important");
+clockPanel.style.setProperty("top","465px","important");
+$(".pedalboard-note").style.setProperty("top","555px","important");
+$(".volume").style.setProperty("top","615px","important");
 editDialog.addEventListener("close",()=>lcd.style.setProperty("width","570px","important"));
 editOpen.addEventListener("click",()=>lcd.style.removeProperty("width"));
