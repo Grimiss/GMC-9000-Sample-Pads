@@ -2026,3 +2026,23 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine > .pad-bed .pad.capturing {background:linear-gradient(#923b34,#592420);border-color:#ff6650;box-shadow:0 0 12px #f54b37;}
 #menu-dialog {background:#292a27;color:#e8dfca;border:1px solid #82755d;accent-color:#e9b64e;}
 #menu-dialog select {background:#171815;color:#e8dfca;}
+
+.machine > .pad-bed .pad.playing {background:linear-gradient(#35443a,#303a33);border-color:#73977b;box-shadow:0 0 3px #73977b55;}
+.machine > .pad-bed .pad.capturing {background:linear-gradient(#583a36,#412c29);border-color:#b9655b;box-shadow:0 0 3px #b9655b55;}
+.timeline-lengths {flex-basis:218px;}
+.timeline-lane-controls {display:grid;grid-template-columns:repeat(3,1fr) 40px 1fr;gap:3px;align-items:center;}
+.machine .timeline-lane-controls button {height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;}
+.machine .timeline-lane-controls button.lit {color:#ffc044;border-color:#b68e40;background:#393122;}
+.machine > .pad-bed {left:1010px;width:566px;grid-template-columns:repeat(3,182px);grid-template-rows:repeat(3,182px);height:560px;align-content:center;}
+.machine > .lcd-case,.machine > .console-mixer {width:755px;}
+.machine > .lcd-case {height:260px;}
+.machine > .lcd-case .lcd {height:234px;}
+.machine > .lcd-case .wave-area {height:126px;}
+.machine > .lcd-case #waveform {height:124px;}
+.lcd-name .physical-playback {position:absolute;right:8px;top:5px;display:flex;gap:5px;width:auto;height:auto;padding:0;}
+.machine .lcd-name .physical-playback button {font-size:10px;min-height:0;padding:3px 6px;color:#d9b66d;background:#25251e;border:1px solid #6d5b35;}
+.machine .lcd-name .physical-playback button.lit {color:#ffc044;border-color:#ffc044;}
+.mix-channel.playing .mix-fader input::-webkit-slider-thumb {background:linear-gradient(#3d5140 0%,#26372b 44%,#91b599 44%,#91b599 56%,#26372b 56%,#3d5140 100%);}
+.mix-channel.capturing .mix-fader input::-webkit-slider-thumb {background:linear-gradient(#653c37 0%,#422725 44%,#e69b8e 44%,#e69b8e 56%,#422725 56%,#653c37 100%);}
+.mix-channel.playing .mix-fader input::-moz-range-thumb {background:#668d69;}
+.mix-channel.capturing .mix-fader input::-moz-range-thumb {background:#a6534b;}
