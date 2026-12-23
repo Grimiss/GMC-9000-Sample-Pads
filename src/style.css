@@ -2063,3 +2063,7 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine .lcd .wave-playback-controls {display:flex!important;visibility:visible!important;}
 .machine .lcd .wave-playback-controls button {display:block!important;visibility:visible!important;}
 .machine .lcd .wave-playback-controls button.lit {background:#eab044!important;color:#17170f!important;}
+
+/* LCD direction controls match the amber on-screen tool buttons. */
+.machine .lcd .wave-playback-controls button {height:19px!important;min-height:19px!important;width:auto!important;padding:0 12px!important;border-radius:999px!important;background:#eab044!important;color:#17170f!important;border:1px solid #eab044!important;box-shadow:none!important;text-shadow:none!important;font:bold 12px monospace!important;line-height:17px!important;}
+.machine .lcd .wave-playback-controls button.lit {background:#fff0a0!important;color:#17170f!important;box-shadow:0 0 5px #eab04488!important;}
