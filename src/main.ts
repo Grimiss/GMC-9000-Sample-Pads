@@ -2121,6 +2121,14 @@ padStyle.textContent+=`
   background:linear-gradient(to right,#ffca37 32%,#d8dadd 32%);
 }
 .machine > .brand .reel-mark:before{content:none}
+.machine > .brand{align-items:center}
+.machine > .brand strong{
+  width:94%;text-align:center;letter-spacing:1.55px;position:relative;top:-3px;
+}
+.machine > .brand > span{
+  width:94%;text-align:center;letter-spacing:1.8px;padding-inline:0;text-indent:1.8px;
+}
+
 .machine > .console-mixer .mix-channel{
   background:linear-gradient(110deg,#a1a5a9,#8c9196);color:#171a1e;border-color:#a2a7ac;
 }
