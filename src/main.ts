@@ -1140,7 +1140,7 @@ lcd.querySelector(".lcd")!.append(toolsBar);
 
 $("#stop").textContent="STOP ALL";
 
-const playbackPanel=document.createElement("section");playbackPanel.className="wave-playback-controls";lcd.querySelector(".lcd")!.append(playbackPanel);
+const playbackPanel=document.createElement("section");playbackPanel.className="wave-playback-controls";playbackPanel.style.cssText="position:absolute;top:8px;right:10px;display:flex;gap:5px;z-index:20;width:auto;height:auto;";lcd.querySelector(".lcd")!.append(playbackPanel);
 function refreshPlaybackButton(b:HTMLButtonElement,p:Pad){
  const label=b.dataset.action??b.textContent;
  const on=label==="REPEAT"?sequenceRepeats(p):label==="PING PONG"?!!p.pingPong:label==="REVERSE"?p.reverse:false;
@@ -1156,7 +1156,7 @@ function changePlayback(label:string){
  render();
 }
 for(const label of ["PING PONG","REVERSE"]){
- const b=document.createElement("button");b.textContent=label;b.dataset.action=label;playbackPanel.append(b);
+ const b=document.createElement("button");b.textContent=label;b.dataset.action=label;b.style.cssText="display:block;position:static;width:auto;height:20px;min-height:0;padding:2px 7px;font: bold 11px monospace;background:#25251e;color:#eab044;border:1px solid #8a692d;";playbackPanel.append(b);
  b.onclick=()=>{if(label==="SEQUENCE")openPadSequence(selected);else changePlayback(label);};
  refreshPlaybackButton(b,pads[selected]);
 }
