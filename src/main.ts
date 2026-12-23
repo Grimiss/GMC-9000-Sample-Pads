@@ -1188,8 +1188,8 @@ export const gmcHost = {
 };
 const clockPanel=document.createElement("section");
 clockPanel.className="midi-clock-panel";
-clockPanel.setAttribute("aria-label","MIDI clock");
-clockPanel.innerHTML='<b>MIDI CLOCK</b><button type="button" aria-label="MIDI clock source">INTERNAL</button><small class="gmc-clock-status"></small>';
+clockPanel.setAttribute("aria-label","Transport source");
+clockPanel.innerHTML='<b>TRANSPORT SOURCE</b><button type="button" aria-label="Transport source">INTERNAL</button><small class="gmc-clock-status"></small>';
 machine.append(clockPanel);
 const clockButton=clockPanel.querySelector("button")!;
 const clockStatus=clockPanel.querySelector("small")!;
