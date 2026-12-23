@@ -2046,3 +2046,8 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .mix-channel.capturing .mix-fader input::-webkit-slider-thumb {background:linear-gradient(#653c37 0%,#422725 44%,#e69b8e 44%,#e69b8e 56%,#422725 56%,#653c37 100%);}
 .mix-channel.playing .mix-fader input::-moz-range-thumb {background:#668d69;}
 .mix-channel.capturing .mix-fader input::-moz-range-thumb {background:#a6534b;}
+
+.machine .lcd .wave-playback-controls {position:absolute;right:12px;top:8px;display:flex;gap:5px;z-index:6;}
+.machine .lcd .wave-playback-controls button {font-size:10px;min-height:0;padding:3px 6px;background:#25251e;color:#d9b66d;border:1px solid #6d5b35;}
+.machine .lcd .wave-playback-controls button.lit {color:#ffc044;border-color:#ffc044;}
+.machine > .lcd-case #lcd-name {max-width:65%;}
