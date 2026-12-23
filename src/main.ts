@@ -142,7 +142,18 @@ function drawWave() {
   ctx.fillStyle = "#efffb9";
   ctx.fillRect(780 * (p.reverse?1-p.end:p.start), 0, 2, 66);
   ctx.fillRect(780 * (p.reverse?1-p.start:p.end) - 2, 0, 2, 66);
-  const dur=p.buffer.duration; const a=780*(p.reverse?1-p.end:p.start),b=780*(p.reverse?1-p.start:p.end); ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
+  const dur=p.buffer.duration*(canvas.closest("dialog")?(p.stretch??1):1); const a=780*(p.reverse?1-p.end:p.start),b=780*(p.reverse?1-p.start:p.end); ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
+  if(canvas.closest("dialog")){
+    ctx.fillStyle="#ffcb56";
+    for(const [edge,direction,fade] of [[a,1,p.fadeIn],[b,-1,p.fadeOut]] as const){
+      const handle=edge+direction*Math.min((b-a)/2,780*(fade??0)/dur);
+      ctx.beginPath();ctx.moveTo(edge,0);ctx.lineTo(edge+direction*14,0);ctx.lineTo(edge,7);ctx.fill();
+      ctx.fillRect(handle-(direction<0?10:0),61,10,5);
+      ctx.globalAlpha=.23;
+      ctx.beginPath();ctx.moveTo(edge,36);ctx.lineTo(handle,66);ctx.lineTo(edge,66);ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  }
   const position = engine.playbackPosition(selected);
   if (position !== undefined) {
     ctx.fillStyle = "#fff6cb";
@@ -1024,22 +1035,58 @@ const machine = $(".machine");
 const editDialog = document.createElement("dialog");
 editDialog.id = "sample-editor-dialog";
 editDialog.innerHTML = '<div class="editor-heading">SAMPLE EDITOR <button id="close-sample-editor">DONE</button></div><div class="editor-content"></div>';
-machine.append(editDialog);
+document.body.append(editDialog);
 const editorContent = editDialog.querySelector(".editor-content")!;
 const lcd = $(".lcd-case");
-const lcdHome = document.createElement("div");
-lcd.before(lcdHome);
 for(const selector of [".sample-edit",".front-envelope",".degradation",".front-filter",".effects",".mode-controls"]) editorContent.append($(selector));
 const editOpen = document.createElement("button"); editOpen.textContent="EDIT SAMPLE"; editOpen.id="open-sample-editor";
 const toolsBar = document.createElement("div"); toolsBar.className="console-tools"; toolsBar.append(editOpen,$("#front-import"),$("#front-resample"),$("#front-export")); machine.append(toolsBar);
-function openSampleEditor(){editorContent.prepend(lcd);editDialog.showModal();drawWave();}
+function openSampleEditor(){
+  waveSlot.append(wave);
+  editDialog.showModal();
+  refreshCharacter();
+  refreshMode();
+  syncEditor();
+  drawWave();
+}
 editOpen.onclick=openSampleEditor;
 $("#close-sample-editor").onclick=()=>editDialog.close();
-editDialog.addEventListener("close",()=>{lcdHome.after(lcd);drawWave();});
+editDialog.addEventListener("close",()=>{
+  frontWave.append(wave);
+  stopPreview();
+  drawWave();
+});
 const wave = $<HTMLCanvasElement>("#waveform");
 let fadeDrag: "fadeIn"|"fadeOut"|"start"|"end"|null=null;
-wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();return;}const p=pads[selected];if(!p.buffer)return;const x=(e.clientX-wave.getBoundingClientRect().left)/wave.getBoundingClientRect().width;fadeDrag=Math.abs(x-p.start)<.025?"start":Math.abs(x-p.end)<.025?"end":x<(p.start+p.end)/2?"fadeIn":"fadeOut";checkpoint();wave.setPointerCapture(e.pointerId);});
-wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));if(fadeDrag==="start"||fadeDrag==="end"){const raw=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));p[fadeDrag]=fadeDrag==="start"?Math.min(p.end-.001,raw):Math.max(p.start+.001,raw);}else p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
+// Upper handles trim source audio. Lower handles set fades in playback order.
+wave.addEventListener("pointerdown",e=>{
+  if(!editDialog.open){openSampleEditor();return;}
+  const p=pads[selected];
+  if(!p.buffer || !e.isPrimary)return;
+  const r=wave.getBoundingClientRect(), x=(e.clientX-r.left)/r.width;
+  const left=x<(p.reverse?1-(p.start+p.end)/2:(p.start+p.end)/2);
+  const edge=left!==p.reverse?"start":"end";
+  const distance=Math.abs((p.reverse?1-x:x)-p[edge])*r.width;
+  fadeDrag=distance<24 && e.clientY-r.top<r.height/2?edge:left?"fadeIn":"fadeOut";
+  checkpoint();
+  wave.setPointerCapture(e.pointerId);
+});
+wave.addEventListener("pointermove",e=>{
+  if(!fadeDrag || !wave.hasPointerCapture(e.pointerId))return;
+  const p=pads[selected];
+  if(!p.buffer)return;
+  const r=wave.getBoundingClientRect(), x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+  const raw=p.reverse?1-x:x;
+  if(fadeDrag==="start")p.start=Math.max(0,Math.min(p.end-.001,raw));
+  else if(fadeDrag==="end")p.end=Math.min(1,Math.max(p.start+.001,raw));
+  else {
+    const left=p.reverse?1-p.end:p.start,right=left+p.end-p.start;
+    const span=fadeDrag==="fadeIn"?x-left:right-x;
+    p[fadeDrag]=Math.round(1000*Math.max(0,Math.min((right-left)/2,span))*p.buffer.duration*(p.stretch??1))/1000;
+  }
+  syncEditor();
+  render();
+});
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
 const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · RND · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
@@ -1105,9 +1152,9 @@ setInterval(()=>{
 },80);
 
 /* Amber 10: contextual sample actions and compact performance navigation. */
-const actionMenu=document.createElement("details");
+const actionMenu=document.createElement("section");
 actionMenu.className="sample-actions";
-actionMenu.innerHTML="<summary>SAMPLE MENU</summary><div class='sample-action-grid'></div>";
+actionMenu.innerHTML="<b>SAMPLE MENU</b><div class='sample-action-grid'></div>";
 editorContent.append(actionMenu);
 const actionGrid=actionMenu.querySelector(".sample-action-grid")!;
 function action(label:string,fn:()=>void){const b=document.createElement("button");b.textContent=label;b.onclick=fn;actionGrid.append(b);return b;}
@@ -1122,7 +1169,7 @@ for(const label of ["PING PONG","REVERSE"]){const b=document.createElement("butt
 const cross=document.createElement("label");cross.className="crossfade-setting";cross.innerHTML='X-FADE (s) <input type="number" min="0" max="10" step=".001" value="0">';const crossInput=cross.querySelector("input")!;crossInput.onchange=()=>{checkpoint();pads[selected].crossfade=Math.max(0,Math.min(10,Number(crossInput.value)||0));engine.changed(selected);};
 editorContent.prepend(cross);
 function refreshMode(){const p=pads[selected];modesBar.querySelectorAll("button").forEach(b=>refreshPlaybackButton(b,p));cyclePanel.classList.toggle("expanded",false);cross.hidden=false;if(document.activeElement!==crossInput)crossInput.value=String(p.crossfade??.01);}
-setInterval(()=>{if(editDialog.open)refreshMode();},120);
+setInterval(()=>{if(editDialog.open){refreshMode();syncEditor();}},120);
 const nav=document.createElement("div");nav.className="performance-nav";machine.append(nav);
 for(const [label,id] of [["MENU","menu"]] ){const b=document.createElement("button");b.textContent=label;b.onclick=()=>$("#"+id).click();nav.append(b);}
 const globalMenu=document.createElement("dialog");globalMenu.className="global-actions-dialog";machine.append(globalMenu);const projectButton=document.createElement("button");projectButton.textContent="PROJECT";projectButton.onclick=()=>globalMenu.showModal();nav.append(projectButton);const closeProject=document.createElement("button");closeProject.textContent="CLOSE";closeProject.onclick=()=>globalMenu.close();closeProject.hidden=true;globalMenu.append(closeProject);
@@ -1295,16 +1342,7 @@ document.querySelectorAll<HTMLDialogElement>("dialog").forEach(dialog=>{
  dialog.addEventListener("pointercancel",()=>{backdropDown=false;});
  dialog.addEventListener("close",()=>{backdropDown=false;});
 });
-const closeSampleMenu=document.createElement("button");
-closeSampleMenu.type="button";closeSampleMenu.className="popup-close";
-closeSampleMenu.textContent="×";closeSampleMenu.title="Close sample menu";
-closeSampleMenu.setAttribute("aria-label","Close sample menu");
-closeSampleMenu.onclick=()=>{actionMenu.open=false;};
-const sampleMenuBar=document.createElement("div");
-sampleMenuBar.className="sample-menu-close-bar";sampleMenuBar.append(closeSampleMenu);
-actionGrid.prepend(sampleMenuBar);
-document.addEventListener("click",e=>{if(actionMenu.open&&!actionMenu.contains(e.target as Node))actionMenu.open=false;});
-editDialog.addEventListener("close",()=>{actionMenu.open=false;});
+
 
 /* Obsidian sample controls and explicit capture source selection. */
 const hostRecordingSources=new Map<string,AudioNode>();
@@ -1381,9 +1419,6 @@ nav.querySelectorAll("button").forEach(b=>b.style.cssText="height:34px!important
 clockPanel.style.setProperty("top","465px","important");
 $(".pedalboard-note").style.setProperty("top","555px","important");
 $(".volume").style.setProperty("top","600px","important");
-editDialog.addEventListener("close",()=>lcd.style.setProperty("width","570px","important"));
-editOpen.addEventListener("click",()=>lcd.style.removeProperty("width"));
-
 /* Mount display elements explicitly so legacy layout cannot override the front panel. */
 const frontDisplay=lcd.querySelector<HTMLElement>(".lcd")!;
 frontDisplay.append(modeReadout);
@@ -1394,3 +1429,162 @@ wave.style.cssText="width:100%!important;height:100%!important;min-width:0!impor
 frontDisplay.querySelector<HTMLElement>("#wave-arrow")?.remove();
 $(".volume .knob").style.setProperty("width","96px","important");
 $(".volume .knob").style.setProperty("height","96px","important");
+
+// Keep the instrument's control instances and event bindings. Only the canvas
+// moves between the main LCD and the full-size editor during a session.
+const face=document.createElement("div");
+face.className="sample-face";
+face.innerHTML=`
+<div class="topline"><em>/// &nbsp; GMC-9000</em> SAMPLE EDITOR</div>
+<div class="screen">
+ <div><span id="sample-title"></span><small id="sample-character"></small></div>
+ <div id="wave-slot" title="Drag upper corners to trim and lower handles to fade"></div>
+ <div><span id="sample-mode"></span><span id="sample-state"></span></div>
+</div>
+<div class="banks">
+ <section id="pitch-bank"><b>SAMPLE</b></section>
+ <section id="fade-bank"><b>CROSSFADE</b></section>
+</div>
+<div class="editor-footer"><button id="listen">♫ &nbsp; AUDITION</button><button id="halt" aria-label="Stop audition">■</button><button id="hear" aria-label="Play audition">▶︎</button>
+ <div class="times">START <output></output> END <output></output> LENGTH <output></output></div>
+</div>`;
+editDialog.append(face);
+editDialog.setAttribute("aria-label","GMC-9000 Sample Editor");
+const waveSlot=$("#wave-slot");
+face.append(actionMenu);
+face.querySelector(".topline")!.append(editDialog.querySelector(".popup-close")!);
+face.querySelector(".editor-footer")!.append($("#close-sample-editor"));
+face.querySelector(".banks")!.append(characterPanel);
+editorContent.setAttribute("hidden","");
+for(const id of ["tune","speed","stretch","attack","release"]){
+  const input=$<HTMLInputElement>("#"+id), label=input.closest("label")!;
+  const fade=id==="attack"||id==="release";
+  if(fade){
+    input.ariaLabel=id==="attack"?"START FADE":"END FADE";
+    label.firstChild!.textContent=input.ariaLabel;
+  }
+  $(fade?"#fade-bank":"#pitch-bank").append(label);
+  // Drag up or right for coarse changes, Shift for fine adjustment.
+  let origin=0,initial=0;
+  input.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary || e.button!==0)return;
+    e.preventDefault();
+    input.focus();
+    input.setPointerCapture(e.pointerId);
+    origin=e.clientX-e.clientY;
+    initial=Number(input.value);
+  });
+  input.addEventListener("pointermove",e=>{
+    if(!input.hasPointerCapture(e.pointerId))return;
+    const delta=(e.clientX-e.clientY-origin)/(e.shiftKey?1600:160);
+    input.value=String(initial+delta*(Number(input.max)-Number(input.min)));
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  input.addEventListener("input",()=>{syncEditor();drawWave();});
+}
+// The loop splice duration is separate from the two envelope fades.
+cross.firstChild!.textContent="LOOP X-FADE (s) ";
+face.querySelector(".topline")!.insertBefore(cross,face.querySelector(".popup-close"));
+const actions=Array.from(actionGrid.querySelectorAll("button"));
+for(const index of [0,1,3,2,4,5,6,14,9,10,11,12,8,7,13])actionGrid.append(actions[index]);
+const timeFields=face.querySelectorAll(".times output");
+function formatTime(seconds:number){
+  const ms=Math.round(seconds*1000);
+  return Math.floor(ms/60000)+":"+((ms%60000)/1000).toFixed(3).padStart(6,"0");
+}
+function syncEditor(){
+  const p=pads[selected],d=p.buffer?.duration??0;
+  $("#sample-title").textContent="PAD "+String(selected+1).padStart(2,"0")+" : "+p.name;
+  $("#sample-character").textContent=characterReadout.textContent;
+  $("#sample-mode").textContent=modeReadout.textContent+(p.reverse?" · REVERSE":"")+(p.pingPong?" · PING PONG":"");
+  $("#sample-state").textContent=d?d.toFixed(2)+" SEC · "+(p.armed?"ARMED":"DISARMED"):"EMPTY";
+  [p.start*d,p.end*d,(p.end-p.start)*d].forEach((v,i)=>timeFields[i].textContent=formatTime(v));
+  for(const [id,value] of [["attack",p.fadeIn??0],["release",p.fadeOut??0]] as const){
+    const input=$<HTMLInputElement>("#"+id);
+    input.max=String(Math.max(.001,value,Math.round((p.end-p.start)*d*(p.stretch??1)*500)/1000));
+    input.value=String(value);
+    updateKnob(id);
+    $("#"+id+"-value").textContent=value.toFixed(3)+" s";
+  }
+  actions[11].disabled=!history.length;
+  actions[12].disabled=!future.length;
+}
+let previewToken=0;
+function stopPreview(){
+  previewToken++;
+  if(engine.context)engine.cancelOwner("sample-editor");
+}
+$("#halt").onclick=stopPreview;
+$("#listen").onclick=$("#hear").onclick=()=>safely(async()=>{
+  stopPreview();
+  const token=previewToken;
+  if(!pads[selected].buffer)return;
+  await ready();
+  if(token===previewToken && editDialog.open)
+    engine.scheduledTrigger(selected,engine.context.currentTime+.005,1,"sample-editor");
+});
+const editorStyle=document.createElement("style");
+editorStyle.textContent=`
+#sample-editor-dialog[open]{
+  position:fixed!important;inset:0!important;margin:auto!important;padding:0!important;
+  width:min(98vw,164dvh)!important;height:min(58.8vw,98.4dvh)!important;
+  max-width:none!important;max-height:none!important;overflow:hidden!important;
+  transform:none!important;display:block!important;container-type:size;
+  background:linear-gradient(145deg,#282d31,#121518 66%);border:3px solid #81765b;border-radius:12px;
+  color:#f8e6bb;box-shadow:0 12px 48px #000b;
+}
+#sample-editor-dialog::backdrop{background:#060809cc}
+#sample-editor-dialog>:not(.sample-face){display:none!important}
+#sample-editor-dialog .sample-face{
+  display:grid;height:100%;padding:1cqw 1.4cqw 1.6cqw;gap:1cqw;
+  grid-template-columns: minmax(0,1fr) 25%;grid-template-rows:8fr 46fr 29fr 9fr;
+  font:700 1.5cqw Hardware,sans-serif;
+  & *{min-width:0;min-height:0;box-sizing:border-box}
+  & button{position:static!important;display:block!important;width:auto!important;height:auto!important;min-height:0!important;min-width:0!important;
+    padding:.3cqw!important;margin:0!important;font:700 1.36cqw Hardware,sans-serif!important;
+    color:#eee;background:linear-gradient(#3a4046,#191d22);border:1px solid #101214;border-radius:.42cqw;
+    box-shadow:inset 0 1px #ffffff42,0 .22cqw .36cqw #0009;cursor:pointer}
+  & button:hover{filter:brightness(1.25)}
+  & button:disabled{opacity:.55}
+  & button:active,& button.lit{background:linear-gradient(#ffda69,#eba016);color:#171410}
+  & .topline,& .editor-footer,& .screen>div,& .times,& .character-fidelity{display:flex;align-items:center;gap:1cqw}
+  & .topline,& .editor-footer{grid-column:1/-1;background:#111519;padding:0 .8cqw;color:#ffc655;font-size:2.4cqw}
+  & em{color:#eee;font:bold italic 2.4cqw Arial}
+  & .crossfade-setting{margin-left:auto;font-size:1.15cqw;color:#e3ce9f}
+  & .crossfade-setting input{width:6.5cqw;background:#080b0c;color:#ffc554;font:1.15cqw monospace;border:1px solid #494741}
+  & .topline button{width:3.6cqw!important;font-size:2.3cqw!important}
+  & .screen{display:grid;grid-template-rows:16% 70% 14%;background:#03090b;border:.85cqw solid #30353b;
+    border-radius:.8cqw;box-shadow:0 2px 6px #000,inset 0 0 5px #000;padding:0 1.4cqw;color:#ffc554;font:1.55cqw monospace}
+  & .screen>div{justify-content:space-between;white-space:nowrap}
+  & #sample-title{overflow:hidden;text-overflow:ellipsis}
+  & small,& .screen>div:last-child{font-size:1.16cqw;flex-shrink:0}
+  & #wave-slot{height:100%;border-block:1px solid #967f48}
+  & canvas{touch-action:none;cursor:ew-resize}
+  & section{display:grid;position:static;gap:.55cqw;background:#191d20;border:1px solid #53575a;border-radius:.6cqw;padding:.55cqw;box-shadow:0 2px 5px #000}
+  & b{grid-column:1/-1;background:linear-gradient(#fff5d8,#d4bd90);color:#121315;padding:.28cqw .6cqw;border-radius:.3cqw;line-height:2cqw;text-align:left}
+  & .banks{display:grid;grid-template-columns:36fr 23fr 41fr;gap:1cqw}
+  & .banks section{grid-template-rows:2.6cqw 1fr;grid-auto-flow:column;grid-template-columns:repeat(3,1fr)}
+  & #fade-bank{grid-template-columns:repeat(2,1fr)}
+  & .rotary{padding-bottom:.5cqw;display:flex;flex-direction:column;align-items:center;justify-content:space-around;font-size:1.35cqw;width:auto;height:auto}
+  & .knob{display:block;position:relative;width:5.3cqw;height:5.3cqw;border:.38cqw solid #46494a;border-radius:50%;background:linear-gradient(#363a3c,#0b0d0f);box-shadow:0 .3cqw .6cqw black,inset 0 1px 2px #999;transform:none}
+  & .knob i:after{display:none}
+  & .knob i{position:absolute;inset:0;transform:rotate(var(--angle));background:linear-gradient(#ffc54c,#ffc54c) center top/6% 44% no-repeat}
+  & .knob input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
+  & .knob:focus-within{outline:1px solid #ffc554}
+  & output{font:1.1cqw monospace;color:#ffe4a8}
+  & .banks .character-panel{grid-template-columns:1fr;grid-template-rows:2.6cqw repeat(3,1fr)}
+  & .character-panel>div,& .sample-action-grid{display:grid;gap:.55cqw;grid-template-columns:repeat(3,1fr)}
+  & .character-fidelity{font-size:1.1cqw}
+  & .character-fidelity input{flex:1;accent-color:#ffc343}
+  & .sample-actions{grid-column:2;grid-row:2/4;grid-template-rows:2.6cqw 1fr;gap:1cqw}
+  & .sample-action-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(8,1fr)}
+  & .sample-action-grid button:last-child{grid-column:1/-1;background:linear-gradient(#864e45,#4c2626)}
+  & .editor-footer{background:none;gap:.8cqw}
+  & .editor-footer button{height:92%!important;flex:1;font-size:1.6cqw!important}
+  & #listen{flex:2.8}
+  & #hear{color:#ffc142}
+  & #close-sample-editor{flex:3;margin-left:4cqw!important}
+  & .times{flex:9;justify-content:space-around;font-size:1.18cqw;color:#eedcb2}
+  & .times output{padding:.5cqw;background:#080b0c;color:#ffc554;font-size:1.26cqw}
+}`;
+document.head.append(editorStyle);
