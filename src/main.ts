@@ -1128,11 +1128,23 @@ wave.addEventListener("pointermove",e=>{
 });
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
-const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · PB · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading"><span>ALL</span><span>CLR</span><span title="Step length">LGT</span><span>REP</span><span>PROB</span></span></div></div>';machine.append(timeline);
 const lengthColumn=timeline.querySelector(".timeline-lengths")!;
 (lengthColumn as HTMLElement).style.cssText="flex:0 0 218px;width:218px;display:grid;grid-template-rows:12.48px repeat(9,15.6px);height:156px;";
+const laneGrid="display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 38px repeat(2,minmax(0,1fr));gap:2px;align-items:center;min-width:0;";
+lengthColumn.querySelector<HTMLElement>(".length-heading")!.style.cssText=laneGrid+"font-size:11px;";
 const timelineLengths=pads.map((p,id)=>{
- const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 38px minmax(0,1fr);gap:2px;align-items:center;height:15.6px;min-width:0";for(const [label,mode] of [["ALL","all"],["PB0","chance"],["CLR","clear"]] as const){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{checkpoint();if(mode==="chance")cycleChance(id);else fillLane(id,mode);render();};row.append(b);}row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};row.append(rep);row.querySelectorAll("button").forEach(b=>b.style.cssText="height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;");lengthColumn.append(row);
+ const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";row.style.cssText=laneGrid;
+ for(const [label,mode] of [["ALL","all"],["CLR","clear"]] as const){
+   const b=document.createElement("button");b.textContent=label;
+   b.onclick=()=>{checkpoint();fillLane(id,mode);render();};
+   row.append(b);
+ }
+ row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};rep.className="lane-repeat";
+ const prob=document.createElement("button");prob.className="lane-probability";
+ prob.onclick=()=>{checkpoint();cycleChance(id);render();};
+ row.append(rep,prob);
+ row.querySelectorAll("button").forEach(b=>b.style.cssText="height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;");lengthColumn.append(row);
  input.onchange=()=>{setPadLength(id,input.valueAsNumber);input.value=String(sequenceLengthOf(pads[id]));};
  input.onfocus=()=>input.select();
  input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();input.blur();}else if(e.key==="Escape"){e.preventDefault();input.value=String(sequenceLengthOf(pads[id]));input.blur();}};
@@ -1168,13 +1180,14 @@ setInterval(()=>{
  timelineHeads.fill(-1);skippedHeads.fill(0);
  const now=engine.context?.currentTime??0;tx.clearRect(0,0,1400,250);tx.font="bold 16px monospace";tx.fillStyle="#d8c49b";for(let g=0;g<4;g++){const label=String(g*8+1).padStart(2,"0")+"–"+String(g*8+8).padStart(2,"0");tx.fillText(label,50+(g+.5)*1340/4-tx.measureText(label).width/2,15);}
  for(let id=0;id<9;id++){
- const y=20+id*25,p=pads[id];const recording=audioInput.recording&&recordPad===id,playing=engine.playbackPosition(id)!==undefined&&engine.context?.state==="running";const activeColor=recording?"#a6534b":playing?"#668d69":"#b88b39";const chEl=mixer.children[id];chEl.classList.toggle("playing",playing);chEl.classList.toggle("capturing",recording);const controls=timelineLengths[id].parentElement!;refreshChance(id);controls.children[4].classList.toggle("lit",sequenceRepeats(p));tx.fillStyle=recording?"#482b28":playing?"#293d2d":"#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
+ const y=20+id*25,p=pads[id];const recording=audioInput.recording&&recordPad===id,playing=engine.playbackPosition(id)!==undefined&&engine.context?.state==="running";const activeColor=recording?"#a6534b":playing?"#668d69":"#b88b39";const chEl=mixer.children[id];chEl.classList.toggle("playing",playing);chEl.classList.toggle("capturing",recording);const controls=timelineLengths[id].parentElement!;refreshChance(id);controls.querySelector(".lane-repeat")!.classList.toggle("lit",sequenceRepeats(p));tx.fillStyle=recording?"#482b28":playing?"#293d2d":"#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
  const x=50,z=1390,w=z-x;
  if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;
  const steps=lane.steps;
  if(j>=0&&steps[j]&&mark?.skipped&&now<mark.time+mark.duration)skippedHeads[id]=1;
- for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k>=lane.length?"#1b1b16":k===j&&skippedHeads[id]?"#777e85":steps[k]?activeColor:"#393326";tx.fillRect(a,y+3,w/32-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;timelineHeads[id]=a+pos*(w/32-2);}}}else{
+ for(let k=0;k<32;k++){const edge=Math.round(x+k*w/32),a=edge+(k%8===0&&k>0?4:1);
+ const cellWidth=Math.round(x+(k+1)*w/32)-a-((k+1)%8===0&&k<31?4:2);tx.fillStyle=k>=lane.length?"#1b1b16":k===j&&skippedHeads[id]?"#777e85":steps[k]?activeColor:"#393326";tx.fillRect(a,y+3,cellWidth,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;timelineHeads[id]=a+pos*(cellWidth);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1194,7 +1207,7 @@ setInterval(()=>{
  refreshMixerName(id);
  if(document.activeElement!==timelineLengths[id])timelineLengths[id].value=String(sequenceLengthOf(p));
  }
- for(let g=1;g<4;g++){const x=50+g*1340/4-1;tx.strokeStyle="#b49b69";tx.lineWidth=1.5;tx.beginPath();tx.moveTo(x,18);tx.lineTo(x,244);tx.stroke();}
+ for(let g=1;g<4;g++){const x=50+g*1340/4;tx.fillStyle="#b49b69";tx.fillRect(x-2,3,4,241);}
  // Paint last so adjacent steps and group dividers cannot cover the glow.
  tx.save();
  tx.shadowColor="rgba(255,215,120,.95)";
@@ -1291,7 +1304,7 @@ const laneButtons:HTMLButtonElement[][]=[];
 const chanceButtons:HTMLButtonElement[]=[];
 function refreshChance(id:number){
  const value=pads[id].skipChance??0;
- const button=timelineLengths[id].parentElement!.children[1] as HTMLButtonElement;
+ const button=timelineLengths[id].parentElement!.querySelector<HTMLButtonElement>(".lane-probability")!;
  if(button.dataset.chance===String(value))return;
  for(const b of [button,chanceButtons[id]]){
    b.dataset.chance=String(value);
