@@ -2145,3 +2145,23 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine button:not(.pad-hit):not(.lit):not(.active):not(#rec):not(#play) {background:linear-gradient(#41454a,#292c30 65%,#202226);color:#d8dadd;border-color:#151618;box-shadow:inset 0 1px 1px #ffffff20,0 2px 2px #0008;}
 .machine > .transport {top:776px;height:48px;align-items:center;}
 .machine > .transport #stop {height:48px;}
+
+/* Physical sample action bank, aligned with the waveform display. */
+.machine > .lcd-case {width:570px;}
+.machine > .physical-sample-tools {position:absolute;left:820px;top:290px;width:246px;height:194px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;box-sizing:border-box;}
+.machine > .physical-sample-tools button {min-width:0;min-height:0;width:100%;height:100%;padding:3px;font-size:13px;border-radius:5px;}
+.machine > .physical-sample-tools button.lit {color:#efb64d;border-color:#efb64d;background:#292c30;}
+.machine > .physical-sample-tools button:last-child {color:#e0a09b;}
+.machine .lcd .sample-tools-readout-only {pointer-events:none;height:16px!important;}
+.machine .lcd .sample-tools-readout-only .console-mode-readout {display:block;}
+.machine .lcd .wave-playback-controls:empty {display:none!important;}
+.machine > .pad-bed .pad.empty {background:#202327;}
+.machine > .pad-bed .pad.recording {border-color:#ce6964;box-shadow:inset 0 0 0 1px #ce6964;}
+.record-source-dialog {background:#25282c!important;color:#d8dadd!important;border:1px solid #62676c;border-radius:9px;padding:24px;width:min(460px,85vw);}
+.record-source-dialog::backdrop {background:#0009;}
+.record-source-dialog h3 {color:#efb64d;margin:0 0 18px;}
+.record-source-dialog label {display:grid;gap:6px;margin:12px 0;}
+.record-source-dialog select {background:#151618;color:#d8dadd;border:1px solid #62676c;padding:8px;width:100%;}
+.record-source-dialog meter {width:100%;height:18px;accent-color:#548b72;}
+.record-source-actions {display:flex;gap:8px;flex-wrap:wrap;}
+.record-source-actions button {flex:1;padding:8px;font-size:12px;}
