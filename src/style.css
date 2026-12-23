@@ -1978,7 +1978,7 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine .pad-sequence-dialog .seq-step.group-start {border-left:2px solid #e6ce93;margin-left:2px;}
 
 
-/* Full-width 64-step performance display and per-pad length column. */
+/* Full-width 32-step performance display and per-pad length column. */
 .machine > .performance-view {width:1336px;}
 .machine > .performance-view .timeline-track {display:flex;align-items:flex-start;height:156px;gap:4px;background:#11130e;border-radius:0 0 5px 5px;}
 .machine > .performance-view .timeline-track canvas {flex:1;min-width:0;width:0;height:156px;box-shadow:none;}
@@ -1994,13 +1994,13 @@ dialog button.popup-close:focus-visible {outline:2px solid #eab044;outline-offse
 .machine > .lcd-case #waveform {height:81px;}
 .machine > .physical-playback {left:240px;top:450px;width:655px;height:38px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr;gap:12px;padding:2px 6px;}
 .machine > .physical-playback button {font-size:14px;min-width:0;min-height:0;}
-/* Two banks of 32 in the larger sequence editor. */
-.machine .pad-sequence-dialog .seq-row {height:auto;grid-template-columns:50px repeat(32,minmax(0,1fr));grid-template-rows:36px 36px 36px;gap:5px;}
+/* Single bank of 32 in the larger sequence editor. */
+.machine .pad-sequence-dialog .seq-row {height:auto;grid-template-columns:50px repeat(32,minmax(0,1fr));grid-template-rows:36px 36px;gap:5px;}
 .seq-row-index {align-self:center;text-align:center;color:#e5c27b;font:11px monospace;}
-.pad-sequence-dialog .seq-all {grid-row:3;grid-column:2/span 4;}
-.pad-sequence-dialog .seq-rnd {grid-row:3;grid-column:6/span 4;}
-.pad-sequence-dialog .seq-clear {grid-row:3;grid-column:10/span 4;}
-.pad-sequence-dialog .seq-chance {grid-row:3;grid-column:14/span 8;justify-content:center;}
+.pad-sequence-dialog .seq-all {grid-row:2;grid-column:2/span 4;}
+.pad-sequence-dialog .seq-rnd {grid-row:2;grid-column:6/span 4;}
+.pad-sequence-dialog .seq-clear {grid-row:2;grid-column:10/span 4;}
+.pad-sequence-dialog .seq-chance {grid-row:2;grid-column:14/span 8;justify-content:center;}
 .machine .pad-sequence-dialog .seq-row button:not(.seq-step) {font-size:13px;}
 /* Studio routing note and lower master controls. */
 .machine > .pedalboard-note {position:absolute;left:24px;top:470px;width:194px;height:47px;box-sizing:border-box;display:grid;gap:2px;justify-items:center;text-align:center;color:#d9cdb2;font-size:12px;line-height:13px;letter-spacing:.4px;}

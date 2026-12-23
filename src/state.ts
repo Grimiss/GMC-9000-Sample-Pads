@@ -67,7 +67,7 @@ export const pads: Pad[] = names.map((name, i) => ({
   loop: true,
   mode: "CYCLE",
   sequenceRepeat: true,
-  sequenceLength: 64,
+  sequenceLength: 32,
   sequenceSteps: defaultSequenceSteps(),
   armed: false,
 }));
@@ -110,7 +110,7 @@ export const settings = (p: Pad): PadSettings => {
 
 /** New performance lanes start fully enabled; each pad owns its own pattern. */
 export function defaultSequenceSteps(): boolean[] {
-  return Array<boolean>(64).fill(true);
+  return Array<boolean>(32).fill(true);
 }
 /** Each ping-pong step contains one complete forward and reverse pass. */
 export function sequenceIntervalDuration(oneWaySeconds: number, pingPong: boolean): number {
@@ -130,7 +130,7 @@ export function copyPingPong(input: Float32Array, output: Float32Array, start: n
 
 /** Legacy one-shots become a one-step, one-pass sequence when edited. */
 export function sequenceLengthOf(p: Pick<Pad,"sequenceLength"|"mode"|"loop">): number {
-  return normalizeSequenceLength((p.mode==="ONE SHOT"||(!p.mode&&!p.loop))?1:(p.sequenceLength??64));
+  return normalizeSequenceLength((p.mode==="ONE SHOT"||(!p.mode&&!p.loop))?1:(p.sequenceLength??32));
 }
 export function sequenceRepeats(p: Pick<Pad,"sequenceRepeat"|"mode"|"loop">): boolean {
   if(p.mode==="ONE SHOT"||(!p.mode&&!p.loop))return false;
@@ -145,6 +145,6 @@ export function useSequence(p: Pad) {
 }
 
 /** Clamp user-entered lengths while preserving a valid previous value for blank input. */
-export function normalizeSequenceLength(value:number,fallback=64):number {
-  return Math.max(1,Math.min(64,Math.round(Number.isFinite(value)?value:fallback)));
+export function normalizeSequenceLength(value:number,fallback=32):number {
+  return Math.max(1,Math.min(32,Math.round(Number.isFinite(value)?value:fallback)));
 }

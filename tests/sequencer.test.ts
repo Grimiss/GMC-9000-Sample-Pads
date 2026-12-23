@@ -28,9 +28,9 @@ test("random ranges include exact lower and upper limits", () => {
   }
 });
 
-test("each fresh pad has sixty-four independent enabled steps", () => {
+test("each fresh pad has thirty-two independent enabled steps", () => {
   const a=defaultSequenceSteps(), b=defaultSequenceSteps();
-  assert.equal(a.length,64);
+  assert.equal(a.length,32);
   assert.ok(a.every(Boolean));
   a[1]=false;
   assert.equal(b[1],true);
@@ -44,8 +44,8 @@ test("ping pong consumes two passes per enabled or silent step and advances afte
   assert.deepEqual(Array.from(out),[1,2,3,3,2,1]);
 });
 
-test("independent sequence lengths accept any integer from 1 through 64",()=>{
- for(const n of [1,3,8,32,64])assert.equal(sequenceLengthOf({mode:"CYCLE",loop:true,sequenceLength:n}),n);
- assert.equal(normalizeSequenceLength(90),64);assert.equal(normalizeSequenceLength(-3),1);assert.equal(normalizeSequenceLength(NaN,8),8);
- assert.equal(sequenceLengthOf({mode:"CYCLE",loop:true}),64);
+test("independent sequence lengths accept any integer from 1 through 32",()=>{
+ for(const n of [1,3,8,32])assert.equal(sequenceLengthOf({mode:"CYCLE",loop:true,sequenceLength:n}),n);
+ assert.equal(normalizeSequenceLength(90),32);assert.equal(normalizeSequenceLength(-3),1);assert.equal(normalizeSequenceLength(NaN,8),8);
+ assert.equal(sequenceLengthOf({mode:"CYCLE",loop:true}),32);
 });

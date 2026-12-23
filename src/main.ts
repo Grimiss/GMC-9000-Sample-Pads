@@ -1040,7 +1040,7 @@ wave.addEventListener("pointerdown",e=>{if(!editDialog.open){openSampleEditor();
 wave.addEventListener("pointermove",e=>{if(!fadeDrag)return;const p=pads[selected];if(!p.buffer)return;const r=wave.getBoundingClientRect(),x=Math.max(p.start,Math.min(p.end,(e.clientX-r.left)/r.width));if(fadeDrag==="start"||fadeDrag==="end"){const raw=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));p[fadeDrag]=fadeDrag==="start"?Math.min(p.end-.001,raw):Math.max(p.start+.001,raw);}else p[fadeDrag]=Math.max(0,Math.min((p.end-p.start)*p.buffer.duration/2,(fadeDrag==="fadeIn"?x-p.start:p.end-x)*p.buffer.duration));render();});
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
-const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="64-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">LENGTH</span></div></div>';machine.append(timeline);
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">LENGTH</span></div></div>';machine.append(timeline);
 const lengthColumn=timeline.querySelector(".timeline-lengths")!;
 const timelineLengths=pads.map((p,id)=>{
  const input=document.createElement("input");input.type="number";input.min="1";input.max="64";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–64)";input.dataset.padLength=String(id);lengthColumn.append(input);
@@ -1074,12 +1074,12 @@ for(let id=0;id<9;id++){
 document.fonts?.ready.then(()=>mixerNames.forEach((display,id)=>{delete display.dataset.name;refreshMixerName(id);}));
 const meterData=new Float32Array(256);
 setInterval(()=>{
- const now=engine.context?.currentTime??0;tx.clearRect(0,0,1400,250);tx.font="bold 16px monospace";tx.fillStyle="#d8c49b";for(let g=0;g<8;g++){const label=String(g*8+1).padStart(2,"0")+"–"+String(g*8+8).padStart(2,"0");tx.fillText(label,50+(g+.5)*1340/8-tx.measureText(label).width/2,15);}
+ const now=engine.context?.currentTime??0;tx.clearRect(0,0,1400,250);tx.font="bold 16px monospace";tx.fillStyle="#d8c49b";for(let g=0;g<4;g++){const label=String(g*8+1).padStart(2,"0")+"–"+String(g*8+8).padStart(2,"0");tx.fillText(label,50+(g+.5)*1340/4-tx.measureText(label).width/2,15);}
  for(let id=0;id<9;id++){
  const y=20+id*25,p=pads[id];tx.fillStyle="#29271e";tx.fillRect(50,y,1340,22);tx.fillStyle=id===selected?"#ffc044":"#d8c49b";tx.fillText(String(id+1).padStart(2,"0"),8,y+15);
  if(p.buffer){
  const x=50,z=1390,w=z-x;
- if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<64;k++){const a=x+k*w/64;tx.fillStyle=k>=lane.length?"#1b1b16":lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/64-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/64-2),y+2,2,18);}}}else{
+ if(modeOf(p)==="CYCLE"){const lane=lanes[id],o=engine.origins.get(id),d=engine.stepDuration(id),running=engine.status!=="stopped"&&p.armed&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const j=running&&mark?mark.index%lane.length:-1;for(let k=0;k<32;k++){const a=x+k*w/32;tx.fillStyle=k>=lane.length?"#1b1b16":lane.steps[k]?"#b88b39":"#393326";tx.fillRect(a,y+3,w/32-2,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;tx.fillStyle="#fff0ba";tx.fillRect(a+pos*(w/32-2),y+2,2,18);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -1098,7 +1098,7 @@ setInterval(()=>{
  refreshMixerName(id);
  if(document.activeElement!==timelineLengths[id])timelineLengths[id].value=String(sequenceLengthOf(p));
  }
- for(let g=1;g<8;g++){const x=50+g*1340/8-1;tx.strokeStyle="#b49b69";tx.lineWidth=1.5;tx.beginPath();tx.moveTo(x,18);tx.lineTo(x,244);tx.stroke();}
+ for(let g=1;g<4;g++){const x=50+g*1340/4-1;tx.strokeStyle="#b49b69";tx.lineWidth=1.5;tx.beginPath();tx.moveTo(x,18);tx.lineTo(x,244);tx.stroke();}
 },80);
 
 /* Amber 10: contextual sample actions and compact performance navigation. */
@@ -1176,7 +1176,7 @@ const lanes=Array.from({length:9},(_,id)=>({
  marks:[] as {time:number,step:number,duration:number}[]
 }));
 const seqHeader=document.createElement("div");seqHeader.className="seq-header";
-seqHeader.innerHTML='<button>PERFORMANCE</button><button>SEQ-64</button><span class="seq-controls"><button>PLAY</button><button>STOP</button><span> SAMPLE TIME</span></span>';
+seqHeader.innerHTML='<button>PERFORMANCE</button><button>SEQ-32</button><span class="seq-controls"><button>PLAY</button><button>STOP</button><span> SAMPLE TIME</span></span>';
 timeline.prepend(seqHeader);
 const [perfButton,seqButton,seqPlay,seqStop]=Array.from(seqHeader.querySelectorAll("button"));
 const seqControls=seqHeader.querySelector<HTMLElement>(".seq-controls")!;
@@ -1189,9 +1189,9 @@ function setRandom(id:number,on:boolean){lanes[id].rnd=on;randomButtons[id].clas
 
 for(let id=0;id<9;id++){
  const lane=lanes[id],row=document.createElement("div");row.className="seq-row";seqGrid.append(row);
- for(let group=0;group<2;group++){const label=document.createElement("span");label.className="seq-row-index";label.textContent=group===0?"01–32":"33–64";label.style.gridRow=String(group+1);label.style.gridColumn="1";row.append(label);}
+ for(let group=0;group<1;group++){const label=document.createElement("span");label.className="seq-row-index";label.textContent="01–32";label.style.gridRow=String(group+1);label.style.gridColumn="1";row.append(label);}
  const buttons:HTMLButtonElement[]=[];laneButtons.push(buttons);
- for(let j=0;j<64;j++){const b=document.createElement("button");b.className="seq-step";b.style.gridRow=String(Math.floor(j/32)+1);b.style.gridColumn=String(j%32+2);if(j%32!==0&&j%8===0)b.classList.add("group-start");b.classList.toggle("on",lane.steps[j]);b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
+ for(let j=0;j<32;j++){const b=document.createElement("button");b.className="seq-step";b.style.gridRow=String(Math.floor(j/32)+1);b.style.gridColumn=String(j%32+2);if(j%32!==0&&j%8===0)b.classList.add("group-start");b.classList.toggle("on",lane.steps[j]);b.title="Pad "+(id+1)+" step "+(j+1);b.dataset.lane=String(id);b.dataset.step=String(j);b.onclick=(e)=>{if(e.detail===0)paintStep(b,!lane.steps[j]);};row.append(b);buttons.push(b);}
  const all=document.createElement("button");all.className="seq-all";all.textContent="ALL";all.onclick=()=>{setRandom(id,false);fillLane(id,"all");};row.append(all);
  const rnd=document.createElement("button");rnd.className="seq-rnd";rnd.textContent="RND";randomButtons.push(rnd);rnd.onclick=()=>{setRandom(id,!lane.rnd);if(lane.rnd)fillLane(id,"random");};row.append(rnd);
  const clr=document.createElement("button");clr.className="seq-clear";clr.textContent="CLR";clr.onclick=()=>{setRandom(id,false);fillLane(id,"clear");};row.append(clr);
@@ -1200,7 +1200,7 @@ for(let id=0;id<9;id++){
 }
 const sequenceDialog=document.createElement("dialog");sequenceDialog.className="pad-sequence-dialog";machine.append(sequenceDialog);
 const sequenceTitle=document.createElement("h3");sequenceDialog.append(sequenceTitle);
-const sequenceControls=document.createElement("div");sequenceControls.className="sequence-settings";sequenceControls.innerHTML='<label>SEQUENCE LENGTH <input type="number" min="1" max="64" step="1" value="64" aria-label="Sequence length"></label><button type="button" data-action="REPEAT">REPEAT</button>';
+const sequenceControls=document.createElement("div");sequenceControls.className="sequence-settings";sequenceControls.innerHTML='<label>SEQUENCE LENGTH <input type="number" min="1" max="32" step="1" value="32" aria-label="Sequence length"></label><button type="button" data-action="REPEAT">REPEAT</button>';
 const lengthInput=sequenceControls.querySelector("input")!,sequenceRepeatButton=sequenceControls.querySelector("button")!;
 function setPadLength(id:number,value:number){
  const p=pads[id],previous=sequenceLengthOf(p),n=normalizeSequenceLength(value,previous);
@@ -1220,7 +1220,7 @@ engine.sequenceReset=id=>{lanes[id].marks=[];};
 function startSteps(){return engine.play();}
 function toggleStepPause(){return engine.status==="paused"?engine.play():engine.pause();}
 setInterval(()=>{const now=engine.context?.currentTime??0;lanes.forEach((lane,id)=>{const o=engine.origins.get(id),d=engine.stepDuration(id);const running=engine.status!=="stopped"&&pads[id].armed&&modeOf(pads[id])==="CYCLE"&&o!==undefined&&d>0&&now>=o;const mark=engine.sequenceMarks.get(id)?.filter(m=>m.time<=now).slice(-1)[0];const progress=running&&mark?Math.min(.999999,Math.max(0,(now-mark.time)/mark.duration)):0;const active=running&&mark?mark.index%lane.length:-1;const pos=pads[id].pingPong&&mark?.audible?pingPongPosition(progress):progress;laneButtons[id].forEach((b,j)=>{b.classList.toggle("current",j===active);b.style.setProperty("--progress",j===active?(pos*100)+"%":"0%");b.classList.toggle("outside",j>=lane.length);b.classList.toggle("on",j<lane.length&&lane.steps[j]);});randomButtons[id].classList.toggle("lit",lane.rnd);});if(sequenceDialog.open)refreshPlaybackButton(sequenceRepeatButton,pads[selected]);},25);
-tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50||modeOf(pads[id])!=="CYCLE"){openPadSequence(id);return;}const step=Math.floor((x-50)/1340*64);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
+tc.addEventListener("click",e=>{const rect=tc.getBoundingClientRect();const y=(e.clientY-rect.top)/rect.height*250,x=(e.clientX-rect.left)/rect.width*1400;const id=Math.floor((y-20)/25);if(id<0||id>=9)return;if(x<50||modeOf(pads[id])!=="CYCLE"){openPadSequence(id);return;}const step=Math.floor((x-50)/1340*32);if(step<0||step>=lanes[id].length||!pads[id].buffer)return;select(id);checkpoint();paintStep(laneButtons[id][step],!lanes[id].steps[step]);});
 function paintStep(b:HTMLButtonElement,value:boolean){const lane=lanes[Number(b.dataset.lane)],j=Number(b.dataset.step);if(!lane||j>=lane.length)return;lane.steps=lane.steps.map((on,i)=>i===j?value:on);b.classList.toggle("on",value);engine.invalidateSequenceSteps(Number(b.dataset.lane));midiEditor?.changed();}
 let paintPointer:number|null=null,paintValue=false;
 seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>(".seq-step");if(!b||e.button!==0)return;e.preventDefault();paintPointer=e.pointerId;paintValue=!lanes[Number(b.dataset.lane)].steps[Number(b.dataset.step)];paintStep(b,paintValue);seqGrid.setPointerCapture(e.pointerId);});
