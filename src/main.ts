@@ -1449,12 +1449,104 @@ setLCD.style.cssText="grid-column:1/-1;background:#060a0b;color:#ffc458;border:3
 setLCD.querySelector("small")!.style.cssText="display:flex;justify-content:space-between;font:11px monospace;letter-spacing:1px;color:#dba954;margin-bottom:5px";
 const setName=setLCD.querySelector("output")!;
 setName.style.cssText="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit;font:inherit";
+// Fixed seeds keep factory audio reproducible. Render only the selected bank.
+const factorySets=[
+  ["Polar Light",38,60,"Ice Shelf|Glacier Air|Blue Fifth|Frost Bells|Prism Keys|Snowfall|Ice Cracks|Cold Strings|Aurora"],
+  ["Tape Garden",41,72,"Worn Bass|Reel Flutter|Felt Chord|Music Box|Dusty Rhodes|Vinyl Rain|Splice Clicks|Mellotron|Old Choir"],
+  ["Low Orbit",33,80,"Ion Drive|Solar Wind|Docking Bay|Radar Ping|Telemetry|Static Field|Relay Pulse|Star Trail|Deep Space"],
+  ["Night Ferry",36,64,"Engine Room|Dark Water|Harbour Horn|Buoy Bell|Wake Lights|Sea Spray|Hull Knock|Fog Bank|Horizon"],
+  ["Glasshouse",43,96,"Warm Root|Ventilation|Sun Chord|Glass Drops|Marimba|Leaves|Bamboo|Vines|Light Beams"],
+  ["Neon Rain",37,108,"Pulse Bass|Street Wash|Poly Brass|Arcade Bell|Night Arp|Closed Hat|Kick Drum|Snare|City Pad"],
+  ["Dust Bowl",40,84,"Round Bass|Dry Wind|Open Fifth|Steel String|Thumb Piano|Seed Shaker|Frame Drum|Rim Tap|Dusk"],
+  ["Violet Hour",34,90,"Sub Bloom|Room Tone|Jazz Keys|Celeste|Vibes|Brushes|Soft Kick|Clap|Velvet Pad"],
+  ["Iron Works",30,120,"Piston Bass|Steam Vent|Power Grid|Anvil|Steel Rod|Chain Hat|Press Kick|Sheet Metal|Turbine"],
+  ["Still Water",45,48,"Lake Bed|Quiet Waves|Bowed Glass|Temple Bowl|Harp|Fine Rain|Water Drops|Reeds|Daybreak"]
+] as const;
+function renderFactory(bank:number):Pad[]{
+  const [,root,bpm,names]=factorySets[bank];
+  const rate=24000,beat=60/bpm,size=Math.round(rate*beat*8);
+  const rhythmic=bank>=5&&bank<=8;
+  const third=[3,4,3,3,4,3,4,3,3,4][bank];
+  const scale=[0,7,12,12+third,19,21,24,26];
+  const tau=Math.PI*2;
+  const hz=(note:number)=>440*2**((root+note-69)/12);
+  return names.split("|").map((name,id)=>{
+    let seed=(bank+1)*1013+id*173;
+    function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1;}
+    const buffer=new AudioBuffer({length:size,sampleRate:rate,numberOfChannels:2});
+    const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+    // Write tails across the loop boundary, including the stereo echoes.
+    function note(at:number,length:number,pitch:number,voice:string,gain:number,pan:number){
+      const offset=Math.round(at*beat*rate),w=hz(pitch)*tau;
+      let low=0,slow=0;
+      const ratio=[2.71,2.01,4.2,1.51,3.98,2,2.98,1.005,5.41,2.76][bank];
+      for(let i=0;i<length*rate;i++){
+        const t=i/rate,x=t/length,n=noise();
+        low+=(n-low)*(.035+.012*bank);
+        slow+=(low-slow)*.022;
+        const phase=w*t+.16*Math.sin(t*4+bank)+(bank===1?.55*Math.sin(t*12):0);
+        const swell=Math.sin(Math.PI*x)**2;
+        let v=0;
+        switch(voice){
+          case "air":v=(slow*7+low*.25)*swell*(.72+.25*Math.sin(t*(bank+1)));break;
+          case "pad":v=swell*(Math.sin(phase)+.47*Math.sin(phase*1.004)+.22*Math.sin(phase*ratio));break;
+          case "bass":v=Math.sin(phase+Math.sin(phase*2)*Math.exp(-5*t))*Math.exp(-3*x);break;
+          case "bell":v=(Math.sin(phase)+.55*Math.sin(phase*ratio)*Math.exp(-3*t)+.18*Math.sin(phase*5.04))*Math.exp(-5*x);break;
+          case "pluck":v=Math.sin(phase+(1.2+bank*.25)*Math.exp(-12*t)*Math.sin(phase*ratio))*Math.exp(-6*x);break;
+          case "hat":v=(n-low)*Math.exp(-8*x);break;
+          case "drum":v=(Math.sin(w*t+13*(1-Math.exp(-45*t)))+.35*n*Math.exp(-100*t))*Math.exp(-6*x);break;
+          case "snare":v=(n+.4*Math.sin(phase)+.4*Math.sin(phase*ratio))*Math.exp(-5*x);break;
+          case "drop":v=Math.sin(phase*(1+.45*x))*Math.exp(-6*x);break;
+        }
+        v*=gain*Math.min(1,i/32,(length*rate-i)/120);
+        const j=(i+offset)%size;
+        left[j]+=v*(1-pan);right[j]+=v*(1+pan);
+      }
+    }
+    const bar=8*beat;
+    if(id===1||id===0&&!rhythmic||id===8||id===7&&!rhythmic||id===2){
+      const chord=id===0?[0]:id===1?[0]:id===2?[0,7,12+third]:id===7?[12,19]:[19,24+third,31];
+      for(const [k,pitch] of chord.entries())for(let j=0;j<2;j++)
+        note(j*4+k*.34,bar,pitch,id===1?"air":"pad",1,(j?1:-1)*(.12+k*.14));
+    }else if(id===0){
+      [0,1.5,2.5,4,5,6.5].forEach((a,i)=>note(a,beat*.88,[0,0,7,0,12,third][i],"bass",1,0));
+    }else if(id===3||id===4){
+      const count=id===3?3:rhythmic?16:8;
+      for(let j=0;j<count;j++){
+        const pitch=scale[(bank+j*(id===3?3:5))%8]+(id===3?12:0);
+        note(j*8/count,id===3?bar*.65:beat*1.6,pitch,id===3?"bell":"pluck",.8+noise()*.2,noise()*.48);
+      }
+    }else if(id===5){
+      const count=rhythmic?16:46;
+      for(let j=0;j<count;j++)note(rhythmic?j/2:4+noise()*4,.04+.1*(1+noise()),0,"hat",.65+noise()*.3,noise()*.65);
+    }else if(id===6){
+      const hits=rhythmic?[0,2,4,bank===7?5.5:6]:[.25,2.75,4.5,6.25,7.75];
+      hits.forEach((at,j)=>note(at,rhythmic?.55:.18,rhythmic?0:scale[j]+12,rhythmic||bank===3?"drum":"drop",1,0));
+    }else{
+      for(const at of [1,3,5,7])for(let n=0;n<(bank===7?3:1);n++)note(at+n*.022/beat,bank===6?.09:.29,19,"snare",1,noise()*.28);
+    }
+    if([3,4,7,8].includes(id)){
+      const delay=Math.round(beat*.75*rate);
+      const a=left.slice(),b=right.slice();
+      for(let i=0;i<size;i++)for(let tap=1;tap<=4;tap++){
+        const j=(i+tap*delay)%size;
+        left[j]+=b[i]*.39**tap;right[j]+=a[i]*.39**tap;
+      }
+    }
+    let peak=0;
+    for(let i=0;i<size;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+    const gain=[.32,.11,.21,.23,.22,.11,.35,.19,.16][id]/Math.max(.0001,peak);
+    for(let i=0;i<size;i++){left[i]*=gain;right[i]*=gain;}
+    return {...padDefaults,id,name,buffer,start:0,end:1,speed:1,reverse:false,level:.75,play:1,rest:0,armed:false,loop:true,mode:"CYCLE",sequenceRepeat:true,sequenceLength:32,sequenceSteps:Array(32).fill(true)};
+  });
+}
+let factoryIndex=-1;
 let currentSet="",setNames:string[]=[],setBusy=false;
 function refreshSet(){
-  const index=setNames.indexOf(currentSet);
+  const index=activeIndex(),count=factorySets.length+setNames.length;
   setName.textContent=setName.title=currentSet||"Demo Samples";
-  setLCD.querySelector("span")!.textContent=setBusy?"…":(index<0?"–":String(index+1))+" / "+setNames.length;
-  previousSet.disabled=nextSet.disabled=setBusy||setNames.length<=(index<0?0:1);
+  setLCD.querySelector("span")!.textContent=setBusy?"…":(index<0?"–":String(index+1))+" / "+count;
+  previousSet.disabled=nextSet.disabled=setBusy;
   loadSet.disabled=saveSet.disabled=setBusy;
 }
 const setDB=new Promise<IDBDatabase>((resolve,reject)=>{
@@ -1499,7 +1591,8 @@ async function rememberSet(name:string,data:unknown){
     setNames.sort();
   }catch{alert("Could not keep a browser copy. Keep the .gmc file to reload this set.");}
 }
-function selectSet(name:string){
+function selectSet(name:string,bank=-1){
+  factoryIndex=bank;
   currentSet=name;
   lastSignature=setSignature();
   lastBuffers=pads.map(p=>p.buffer);
@@ -1518,11 +1611,18 @@ saveSet.onclick=()=>setOperation(async()=>{
   selectSet(name);
   await rememberSet(name,data);
 });
-async function openSet(name:string,data:unknown){
+async function openSet(name:string,data:unknown,bank=-1){
   if(!data||typeof data!=="object")throw Error("Invalid sample set");
   if((setSignature()!==lastSignature||pads.some((p,i)=>p.buffer!==lastBuffers[i]))&&
     !confirm("Load “"+name+"” and discard unsaved changes?"))return false;
-  await midiEditor!.load(data);
+  if(bank<0)await midiEditor!.load(data);
+  else{
+    if(recordBusy||audioInput.recording||v2UI?.resampling||v2UI?.inputOwned)throw Error("Finish recording before switching sets");
+    await midiEditor!.stop();
+    const next=renderFactory(bank);
+    next.forEach((pad,i)=>pads[i]=pad);
+    midiEditor!.changed();
+  }
   history.length=future.length=0;
   seqRunning=seqPaused=false;
   const sends="sends" in data && Array.isArray(data.sends)?data.sends:[];
@@ -1540,7 +1640,7 @@ async function openSet(name:string,data:unknown){
     randomButtons[id].classList.toggle("lit",lanes[id].rnd);
   });
   render();
-  selectSet(name);
+  selectSet(name,bank);
   return true;
 }
 const setFile=document.createElement("input");
@@ -1557,15 +1657,82 @@ setFile.onchange=()=>setOperation(async()=>{
   for(let n=2;setNames.includes(name);n++)name=base+" ("+n+")";
   if(await openSet(name,data)&&data.format==="GRIMISS-GMC-9000")await rememberSet(name,data);
 });
+function activeIndex(){
+  if(factoryIndex>=0)return factoryIndex;
+  const i=setNames.indexOf(currentSet);
+  return i<0?-1:factorySets.length+i;
+}
+async function chooseSet(index:number){
+  if(index===activeIndex())return;
+  if(index<factorySets.length)await openSet(factorySets[index][0],{},index);
+  else{
+    const name=setNames[index-factorySets.length];
+    await openSet(name,await setStorage(s=>s.get(name)));
+  }
+}
 function browseSet(delta:number){
   return setOperation(async()=>{
-    const i=setNames.indexOf(currentSet);
-    const name=setNames[((i<0?(delta>0?-1:0):i)+delta+setNames.length)%setNames.length];
-    if(name)await openSet(name,await setStorage(s=>s.get(name)));
+    const i=activeIndex(),count=factorySets.length+setNames.length;
+    await chooseSet(((i<0?(delta>0?-1:0):i)+delta+count)%count);
   });
 }
 previousSet.onclick=()=>browseSet(-1);
 nextSet.onclick=()=>browseSet(1);
+const libraryDialog=document.createElement("dialog");
+libraryDialog.id="sample-library";
+libraryDialog.setAttribute("aria-label","Sample sets");
+libraryDialog.innerHTML=`<style>
+#sample-library :is(main,header,section,footer,article){position:static!important;inset:auto!important;width:auto!important;height:auto!important;min-width:0;transform:none!important}
+#sample-library[open]{display:block!important;height:fit-content!important;min-height:0!important;max-height:95dvh!important;overflow:auto!important;width:min(820px,94vw);padding:16px;background:linear-gradient(145deg,#2c3034,#121518);border:2px solid #827253;border-radius:12px;color:#ffca60;font:700 clamp(14px,2.4vh,20px) Hardware,sans-serif}
+#sample-library::backdrop{background:#000b}
+#sample-library header,#sample-library footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sample-library header{letter-spacing:1px;margin-bottom:12px}
+#sample-library main{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#sample-library section{min-width:0;background:#090e10;padding:7px;border-radius:6px}
+#sample-library b{display:block;color:#17191a;background:linear-gradient(#fff0cc,#c9ad78);border-radius:3px;padding:4px 8px}
+#sample-library article{display:grid;gap:4px;max-height:55dvh;overflow-y:auto;margin-top:6px}
+#sample-library button{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 10px;height:clamp(28px,5vh,44px);color:#eee;font:inherit;border:1px solid #44494d;border-radius:4px;background:linear-gradient(#353a40,#181c21);cursor:pointer}
+#sample-library button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sample-library small{margin-left:auto;font:12px monospace;color:#eac37c}
+#sample-library button:hover,#sample-library button[aria-current=true]{border-color:#ffc355;background:#48371d;color:#ffce71}
+#sample-library p{font:15px/1.5 sans-serif;color:#c7c8c9;padding:12px}
+#sample-library footer{margin-top:12px;justify-content:flex-end}
+</style><header>GMC-9000 &nbsp; / &nbsp; SAMPLE SETS<button aria-label="Close sample sets">×</button></header>
+<main><section><b>FACTORY PRESETS</b><article></article></section><section><b>USER SETS</b><article></article></section></main>
+<footer><button>LOAD SET</button><button>SAVE SET</button></footer>`;
+document.body.append(libraryDialog);
+const [exitBank,importBank,saveBank]=libraryDialog.querySelectorAll("button");
+exitBank.onclick=()=>libraryDialog.close();
+importBank.onclick=()=>{libraryDialog.close();loadSet.click();};
+saveBank.onclick=()=>{libraryDialog.close();saveSet.click();};
+setLCD.tabIndex=0;
+setLCD.style.cursor="pointer";
+setLCD.setAttribute("role","button");
+setLCD.setAttribute("aria-label","Browse sample sets");
+setLCD.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setLCD.click();}};
+setLCD.onclick=async()=>{
+  await libraryReady;
+  if(setBusy||libraryDialog.open)return;
+  const [factory,user]=libraryDialog.querySelectorAll("article");
+  factory.replaceChildren();user.replaceChildren();
+  function entry(name:string,index:number,detail:string){
+    const button=document.createElement("button"),title=document.createElement("span"),info=document.createElement("small");
+    title.textContent=name;info.textContent=detail;
+    button.title=name;
+    button.append(title,info);
+    button.setAttribute("aria-current",String(index===activeIndex()));
+    button.onclick=()=>{libraryDialog.close();void setOperation(()=>chooseSet(index));};
+    (index<factorySets.length?factory:user).append(button);
+  }
+  factorySets.forEach(([name,,bpm,samples],i)=>{
+    entry(name,i,bpm+" BPM");
+    factory.lastElementChild!.setAttribute("title",samples.split("|").join(" · "));
+  });
+  setNames.forEach((name,i)=>entry(name,i+factorySets.length,String(i+1).padStart(2,"0")));
+  if(!setNames.length)user.innerHTML="<p>Save your current set or load a .gmc file to add it here.</p>";
+  libraryDialog.showModal();
+  libraryDialog.querySelector('[aria-current=true]')?.scrollIntoView({block:"nearest"});
+};
 clockPanel.style.setProperty("top","465px","important");
 $(".pedalboard-note").style.setProperty("top","555px","important");
 $(".volume").style.setProperty("top","600px","important");
