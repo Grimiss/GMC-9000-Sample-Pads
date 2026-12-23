@@ -2122,7 +2122,7 @@ padStyle.textContent+=`
 }
 .machine > .brand .reel-mark:before{content:none}
 .machine > .console-mixer .mix-channel{
-  background:linear-gradient(110deg,#d2d4d6,#b9bdc1);color:#171a1e;border-color:#a2a7ac;
+  background:linear-gradient(110deg,#b9bdc1,#a4a9ae);color:#171a1e;border-color:#a2a7ac;
 }
 .machine > .console-mixer .mix-channel > b,.machine > .console-mixer .mix-rotaries label{
   color:#202429;text-shadow:none;font-weight:bold;
