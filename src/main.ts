@@ -1128,11 +1128,11 @@ wave.addEventListener("pointermove",e=>{
 });
 wave.addEventListener("pointerup",()=>{if(fadeDrag)engine.changed(selected);fadeDrag=null;});
 wave.addEventListener("pointercancel",()=>{fadeDrag=null;});
-const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · CH · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
+const timeline=document.createElement("section");timeline.className="performance-view";timeline.innerHTML='<b>PERFORMANCE TIMELINE</b><div class="timeline-track"><canvas width="1400" height="250" aria-label="32-step performance timeline; select steps to toggle or select pad number to open the sequence"></canvas><div class="timeline-lengths"><span class="length-heading">ALL · PB · CLR · LENGTH · REP</span></div></div>';machine.append(timeline);
 const lengthColumn=timeline.querySelector(".timeline-lengths")!;
 (lengthColumn as HTMLElement).style.cssText="flex:0 0 218px;width:218px;display:grid;grid-template-rows:12.48px repeat(9,15.6px);height:156px;";
 const timelineLengths=pads.map((p,id)=>{
- const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 38px minmax(0,1fr);gap:2px;align-items:center;height:15.6px;min-width:0";for(const [label,mode] of [["ALL","all"],["CH 0","chance"],["CLR","clear"]] as const){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{checkpoint();if(mode==="chance")cycleChance(id);else fillLane(id,mode);render();};row.append(b);}row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};row.append(rep);row.querySelectorAll("button").forEach(b=>b.style.cssText="height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;");lengthColumn.append(row);
+ const input=document.createElement("input");input.type="number";input.min="1";input.max="32";input.step="1";input.value=String(sequenceLengthOf(p));input.setAttribute("aria-label","Pad "+(id+1)+" sequence length");input.title="Pad "+(id+1)+" length (1–32)";input.dataset.padLength=String(id);const row=document.createElement("div");row.className="timeline-lane-controls";row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 38px minmax(0,1fr);gap:2px;align-items:center;height:15.6px;min-width:0";for(const [label,mode] of [["ALL","all"],["PB0","chance"],["CLR","clear"]] as const){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{checkpoint();if(mode==="chance")cycleChance(id);else fillLane(id,mode);render();};row.append(b);}row.append(input);const rep=document.createElement("button");rep.textContent="REP";rep.onclick=()=>{checkpoint();useSequence(pads[id]);engine.setSequenceRepeat(id,!sequenceRepeats(pads[id]));render();};row.append(rep);row.querySelectorAll("button").forEach(b=>b.style.cssText="height:14px;min-height:0;min-width:0;padding:0;font:10px/12px monospace;");lengthColumn.append(row);
  input.onchange=()=>{setPadLength(id,input.valueAsNumber);input.value=String(sequenceLengthOf(pads[id]));};
  input.onfocus=()=>input.select();
  input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();input.blur();}else if(e.key==="Escape"){e.preventDefault();input.value=String(sequenceLengthOf(pads[id]));input.blur();}};
@@ -1295,8 +1295,8 @@ function refreshChance(id:number){
  if(button.dataset.chance===String(value))return;
  for(const b of [button,chanceButtons[id]]){
    b.dataset.chance=String(value);
-   b.textContent="CH "+value;
-   b.title="Pad "+(id+1)+" · CHANCE · "+value*25+"% skip";
+   b.textContent="PB"+value;
+   b.title="Pad "+(id+1)+" · PB"+value+" · "+value*25+"% skip";
    b.setAttribute("aria-label",b.title);
    b.classList.toggle("lit",value>0);
  }
