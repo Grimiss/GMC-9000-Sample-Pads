@@ -1380,6 +1380,17 @@ nav.style.cssText="position:absolute;left:24px;top:280px;width:194px;display:gri
 nav.querySelectorAll("button").forEach(b=>b.style.cssText="height:34px!important;min-height:0!important;font-size:15px!important;");
 clockPanel.style.setProperty("top","465px","important");
 $(".pedalboard-note").style.setProperty("top","555px","important");
-$(".volume").style.setProperty("top","615px","important");
+$(".volume").style.setProperty("top","600px","important");
 editDialog.addEventListener("close",()=>lcd.style.setProperty("width","570px","important"));
 editOpen.addEventListener("click",()=>lcd.style.removeProperty("width"));
+
+/* Mount display elements explicitly so legacy layout cannot override the front panel. */
+const frontDisplay=lcd.querySelector<HTMLElement>(".lcd")!;
+frontDisplay.append(modeReadout);
+modeReadout.style.cssText="position:absolute!important;left:12px!important;right:auto!important;bottom:9px!important;top:auto!important;text-align:left!important;font-size:11px!important;white-space:nowrap!important;";
+const frontWave=frontDisplay.querySelector<HTMLElement>(".wave-area")!;
+frontWave.style.cssText="position:absolute!important;left:12px!important;right:12px!important;top:32px!important;bottom:28px!important;height:auto!important;width:auto!important;display:flex!important;";
+wave.style.cssText="width:100%!important;height:100%!important;min-width:0!important;display:block!important;";
+frontDisplay.querySelector<HTMLElement>("#wave-arrow")?.remove();
+$(".volume .knob").style.setProperty("width","96px","important");
+$(".volume .knob").style.setProperty("height","96px","important");
