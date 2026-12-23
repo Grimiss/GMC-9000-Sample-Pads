@@ -63,6 +63,7 @@ function select(id: number) {
   render();
 }
 function render() {
+  if(document.querySelector(".physical-sample-tools button"))refreshPadMode();
   midiEditor?.refresh();
   midiEditor?.changed();
   const p = pads[selected];
@@ -629,13 +630,12 @@ setInterval(() => {
     );
     const modeLabel=el.querySelector(".pad-mode-label") ?? (()=>{const n=document.createElement("span");n.className="pad-mode-label";el.querySelector(".pad-heading")!.append(n);return n;})();
     const manual=modeOf(p)==="ONE SHOT";
-    const toggle=el.querySelector<HTMLButtonElement>(".pad-switch")!;
-    if(toggle.getAttribute("aria-pressed")!==String(manual)){
-      toggle.textContent=manual?"ONE SHOT":"SEQ";
-      toggle.setAttribute("aria-pressed",String(manual));
+    if(el.dataset.manual!==String(manual)){
+      el.dataset.manual=String(manual);
       timelineLengths[id].parentElement!.querySelectorAll<HTMLButtonElement|HTMLInputElement>("button,input").forEach(control=>control.disabled=manual);
     }
-    const modeText=manual?(p.reverse?"REVERSE":p.pingPong?"PING PONG":""):seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":sequenceRepeats(p)?"REPEAT":"PLAY ONCE"):"";if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
+    const modeText=manual||seqMode?"ONE SHOT":p.buffer?(p.pingPong?"PING PONG":p.reverse?"REVERSE":sequenceRepeats(p)?"REPEAT":"PLAY ONCE"):"";
+    if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
     el.querySelector(".pad-state")!.textContent = !p.buffer
       ? (audioInput.recording && recordPad === id ? `REC ${Math.max(0,engine.context.currentTime-audioInput.captureStarted).toFixed(1)}s · TAP TO FINISH` : "EMPTY · TAP TO RECORD")
       : manual && el.classList.contains("playing") ? p.buffer.duration.toFixed(2)+" SEC · PLAYING"
@@ -1418,7 +1418,33 @@ const physicalSampleTools=document.createElement("section");physicalSampleTools.
 machine.append(physicalSampleTools);
 const audition=document.createElement("button");audition.textContent="AUDITION";audition.onclick=()=>safely(async()=>{if(!pads[selected].buffer)return;await ready();await engine.trigger(selected,true);});
 const clearSample=document.createElement("button");clearSample.textContent="CLEAR SAMPLE";clearSample.onclick=()=>$("#clear").click();
-physicalSampleTools.append(editOpen,$("#front-import"),$("#front-resample"),$("#front-export"),...Array.from(playbackPanel.querySelectorAll("button")),audition,clearSample);
+const oneShotButton=document.createElement("button");
+const sequenceButton=document.createElement("button");
+oneShotButton.textContent="ONE SHOT";
+sequenceButton.textContent="SEQUENCE";
+function refreshPadMode(){
+  const manual=modeOf(pads[selected])==="ONE SHOT";
+  oneShotButton.setAttribute("aria-pressed",String(manual));
+  sequenceButton.setAttribute("aria-pressed",String(!manual));
+}
+function setPadMode(manual:boolean){
+  if(recordBusy||audioInput.recording||v2UI.exporting)return;
+  const id=selected,p=pads[id];
+  if((modeOf(p)==="ONE SHOT")===manual)return;
+  checkpoint();
+  engine.cancel(id);
+  engine.origins.delete(id);
+  engine.next.delete(id);
+  engine.sequenceMarks.delete(id);
+  p.armed=false;
+  p.mode=manual?"ONE SHOT":"CYCLE";
+  p.loop=!manual;
+  render();
+}
+oneShotButton.onclick=()=>setPadMode(true);
+sequenceButton.onclick=()=>setPadMode(false);
+refreshPadMode();
+physicalSampleTools.append(oneShotButton,sequenceButton,editOpen,$("#front-import"),$("#front-resample"),$("#front-export"),...Array.from(playbackPanel.querySelectorAll("button")),audition,clearSample);
 physicalSampleTools.querySelectorAll("button").forEach(b=>b.removeAttribute("style"));
 toolsBar.classList.add("sample-tools-readout-only");
 setInterval(()=>physicalSampleTools.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(b=>refreshPlaybackButton(b,pads[selected])),100);
@@ -1433,8 +1459,8 @@ document.querySelectorAll<HTMLElement>("[data-trigger]").forEach(el=>{
 });
 
 /* Explicit geometry on the actual mounted elements, independent of legacy CSS. */
-lcd.style.setProperty("width","570px","important");
-physicalSampleTools.style.cssText="position:absolute!important;left:820px!important;top:290px!important;width:246px!important;height:194px!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;box-sizing:border-box;z-index:8;";
+lcd.style.setProperty("width","594px","important");
+physicalSampleTools.style.cssText="position:absolute!important;left:844px!important;top:290px!important;width:222px!important;height:194px!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:5px 7px;box-sizing:border-box;z-index:8;";
 physicalSampleTools.querySelectorAll("button").forEach(b=>{b.style.cssText="position:static!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;font-size:13px;padding:3px;border-radius:5px;";});
 const inputSourceButton=document.createElement("button");inputSourceButton.textContent="INPUT SOURCE";inputSourceButton.onclick=()=>openRecordingSource(selected,true);
 const audioMidiButton=nav.querySelector("button")!;
@@ -2017,32 +2043,40 @@ padStyle.textContent=`
 }
 .machine > .pad-bed .pad[data-pad].playing{background:linear-gradient(145deg,#23362e,#131f1b)}
 .machine > .pad-bed .pad[data-pad].recording{background:linear-gradient(145deg,#482928,#201719)}
-.machine .pad-bed .pad .pad-switch{
-  position:absolute;z-index:3;right:7px;top:36px;width:78px!important;height:24px!important;
-  min-height:0!important;padding:0!important;border:1px solid #525960!important;
-  background:#101214!important;color:#c1c6cb!important;font:700 12px Hardware,sans-serif!important;
-  border-radius:4px;box-shadow:0 1px 2px #000;touch-action:manipulation;
+.machine .physical-sample-tools button[aria-pressed=true]:nth-child(-n+2){
+  color:#18140d!important;background:linear-gradient(#ffda79,#e9a73b)!important;border-color:#ffc361!important;
 }
-.machine .pad-bed .pad .pad-switch[aria-pressed=true]{background:#eeb851!important;color:#121416!important;border-color:#ffc766!important}
+.machine .pad-bed .pad[data-manual=true] .pad-mode-label{color:#ffce68;font-weight:bold}
 `;
 document.head.append(padStyle);
-document.querySelectorAll<HTMLElement>(".pad[data-pad]").forEach(el=>{
-  const id=Number(el.dataset.pad),button=document.createElement("button");
-  button.className="pad-switch";
-  button.title="Switch between sequence playback and a single manual hit";
-  button.setAttribute("aria-label","Pad "+(id+1)+" one shot");
-  button.onclick=()=>{
-    if(recordBusy||audioInput.recording||v2UI.exporting)return;
-    const p=pads[id],manual=modeOf(p)==="ONE SHOT";
-    checkpoint();
-    engine.cancel(id);
-    engine.origins.delete(id);
-    engine.next.delete(id);
-    engine.sequenceMarks.delete(id);
-    p.armed=false;
-    p.mode=manual?"CYCLE":"ONE SHOT";
-    p.loop=manual;
-    select(id);
-  };
-  el.append(button);
+
+const startAll=document.createElement("button");
+startAll.id="start-all";
+startAll.textContent="START ALL";
+stopLabel.before(startAll);
+startAll.onclick=()=>safely(async()=>{
+  if(startAll.disabled||v2UI.exporting)return;
+  startAll.disabled=true;
+  try{
+    await ready();
+    const hostWaiting=engine.clockSource==="dm"&&engine.hostTransport!=="playing";
+    const stopped=engine.status==="stopped";
+    for(const p of pads){
+      if(!p.buffer||modeOf(p)==="ONE SHOT")continue;
+      if(!p.armed||!engine.origins.has(p.id)){
+        p.armed=true;
+        if(!stopped&&!hostWaiting)engine.resetPad(p.id);
+      }
+    }
+    if(!hostWaiting&&engine.status!=="playing")await playTransport();
+    render();
+  }finally{startAll.disabled=false;}
 });
+padStyle.textContent+=`
+.machine > .transport{gap:8px;display:flex;align-items:center;padding:0}
+.machine > .transport #start-all,.machine > .transport #stop,.machine > .transport label:has(#stop){
+  width:93px!important;min-width:0!important;height:48px!important;margin:0!important;padding:0!important;
+}
+.machine > .transport #start-all,.machine > .transport #stop{font:700 15px Hardware,sans-serif!important;}
+.machine > .transport #start-all{color:#bce4c5!important;}
+`;
