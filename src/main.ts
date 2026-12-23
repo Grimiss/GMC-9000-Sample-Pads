@@ -2039,10 +2039,10 @@ async function hitPad(id:number,shift:boolean){
 const padStyle=document.createElement("style");
 padStyle.textContent=`
 .machine > .pad-bed .pad[data-pad]{
-  position:relative;background:linear-gradient(145deg,#22262a,#121417);
+  position:relative;background:linear-gradient(145deg,#191c20,#0b0d10);
 }
-.machine > .pad-bed .pad[data-pad].playing{background:linear-gradient(145deg,#23362e,#131f1b)}
-.machine > .pad-bed .pad[data-pad].recording{background:linear-gradient(145deg,#482928,#201719)}
+.machine > .pad-bed .pad[data-pad].playing{background:linear-gradient(145deg,#1b3027,#0e1814)}
+.machine > .pad-bed .pad[data-pad].recording{background:linear-gradient(145deg,#402221,#1c1012)}
 .machine .physical-sample-tools button[aria-pressed=true]:nth-child(-n+2){
   color:#18140d!important;background:linear-gradient(#ffda79,#e9a73b)!important;border-color:#ffc361!important;
 }
