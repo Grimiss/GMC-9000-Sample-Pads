@@ -1174,6 +1174,18 @@ for(let id=0;id<9;id++){
 }
 document.fonts?.ready.then(()=>mixerNames.forEach((display,id)=>{delete display.dataset.name;refreshMixerName(id);}));
 const meterData=new Float32Array(256);
+// Rasterise the soft edge once per colour instead of blurring 288 steps on each redraw.
+const stepTiles=new Map<string,HTMLCanvasElement>();
+function stepTile(colour:string){
+ const cached=stepTiles.get(colour);
+ if(cached)return cached;
+ const tile=document.createElement("canvas");tile.width=46;tile.height=24;
+ const c=tile.getContext("2d")!;
+ c.shadowColor=colour+"aa";c.shadowBlur=4;c.fillStyle=colour;
+ c.fillRect(4,4,38,16);
+ stepTiles.set(colour,tile);
+ return tile;
+}
 const skippedHeads=new Uint8Array(9);
 const timelineHeads=new Float32Array(9);
 setInterval(()=>{
@@ -1187,7 +1199,14 @@ setInterval(()=>{
  const steps=lane.steps;
  if(j>=0&&steps[j]&&mark?.skipped&&now<mark.time+mark.duration)skippedHeads[id]=1;
  for(let k=0;k<32;k++){const edge=Math.round(x+k*w/32),a=edge+(k%8===0&&k>0?4:1);
- const cellWidth=Math.round(x+(k+1)*w/32)-a-((k+1)%8===0&&k<31?4:2);tx.fillStyle=k>=lane.length?"#1b1b16":k===j&&skippedHeads[id]?"#777e85":steps[k]?activeColor:"#393326";tx.fillRect(a,y+3,cellWidth,16);if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;timelineHeads[id]=a+pos*(cellWidth);}}}else{
+ const cellWidth=Math.round(x+(k+1)*w/32)-a-((k+1)%8===0&&k<31?4:2);const skipped=k===j&&skippedHeads[id];
+ if(k<lane.length&&steps[k]&&!skipped){
+   tx.drawImage(stepTile(activeColor),a-4,y-1,cellWidth+8,24);
+ }else{
+   tx.fillStyle=k>=lane.length?"#1b1b16":skipped?"#777e85":"#393326";
+   tx.fillRect(a,y+3,cellWidth,16);
+ }
+ if(k===j){const pos=p.pingPong&&mark?.audible?pingPongPosition(progress):progress;timelineHeads[id]=a+pos*(cellWidth);}}}else{
  const position=engine.playbackPosition(id);
  const v=engine.voices.filter(v=>v.pad===id&&v.start<=now&&v.end>now).slice(-1)[0];
  tx.fillStyle=position!==undefined?"#8b672b":"#393326";tx.fillRect(x,y+3,w,16);
@@ -2166,11 +2185,22 @@ padStyle.textContent+=`
   width:94%;text-align:center;letter-spacing:1.8px;padding-inline:0;text-indent:1.8px;
 }
 
+body::after{content:none!important}
+.machine{
+  border-radius:17px!important;
+  box-shadow:inset 0 2px 2px #ffffff30,inset 1px 0 2px #ffffff14,inset -1px -3px 4px #0009,0 8px 24px #0009;
+}
+.machine > .lcd-case :is(.lcd-name,#lcd-name,.character-readout,.console-mode-readout,#status),
+#sample-editor-dialog .sample-face :is(.screen,.screen small,output,.crossfade-setting input){
+  font-weight:700!important;text-shadow:0 0 4px #ffb63855;
+}
+#waveform{filter:drop-shadow(0 0 3px #ffb23180)}
 .machine > .console-mixer .mix-channel{
-  background:linear-gradient(110deg,#a1a5a9,#8c9196);color:#171a1e;border-color:#a2a7ac;
+  background:linear-gradient(110deg,#595e64,#50555b 42%,#464b51);color:#f2efe6;border-color:#666b71;
+  box-shadow:inset 0 1px #ffffff18,inset 0 -1px #0004;
 }
 .machine > .console-mixer .mix-channel > b,.machine > .console-mixer .mix-rotaries label{
-  color:#202429;text-shadow:none;font-weight:bold;
+  color:#f2efe6;text-shadow:0 1px 1px #16181a;font-weight:bold;
 }
 `;
 
