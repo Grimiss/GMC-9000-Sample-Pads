@@ -145,8 +145,21 @@ function drawWave() {
   ctx.fillStyle = "#efffb9";
   ctx.fillRect(780 * (p.reverse?1-p.end:p.start), 0, 2, 66);
   ctx.fillRect(780 * (p.reverse?1-p.start:p.end) - 2, 0, 2, 66);
-  const dur=p.buffer.duration*(canvas.closest("dialog")?(p.stretch??1):1); const a=780*(p.reverse?1-p.end:p.start),b=780*(p.reverse?1-p.start:p.end); ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
-  if(canvas.closest("dialog")){
+  const dur=p.buffer.duration*(canvas.closest("dialog")?(p.stretch??1):1); const a=780*(p.reverse?1-p.end:p.start),b=780*(p.reverse?1-p.start:p.end);
+  if(!canvas.closest("dialog")){
+    ctx.strokeStyle="#fff0cb";ctx.beginPath();ctx.moveTo(a,64);ctx.lineTo(Math.min(b,a+780*(p.fadeIn??0)/dur),3);ctx.lineTo(Math.max(a,b-780*(p.fadeOut??0)/dur),3);ctx.lineTo(b,64);ctx.stroke();
+  }else{
+    // One envelope: both fade shoulders follow the same peak height.
+    const left=a+Math.min((b-a)/2,780*(p.fadeIn??0)/dur);
+    const right=b-Math.min((b-a)/2,780*(p.fadeOut??0)/dur);
+    const y=33-29.7*Math.min(1,samplePeak(p.buffer)*preview/normalPeak);
+    envelope.setAttribute("points",`${a},64 ${left},${y} ${right},${y} ${b},64`);
+    // Leave the trim handles exposed, even when both fades are zero.
+    const inset=Math.min(28,(b-a)/4);
+    const start=Math.max(left,a+inset),end=Math.min(right,b-inset);
+    peakLine.style.left=(start+end)/15.6+"%";
+    peakLine.style.width=Math.max(0,end-start)/7.8+"%";
+    peakLine.style.top=y/66*100+"%";
     ctx.fillStyle="#ffcb56";
     for(const [edge,direction,fade] of [[a,1,p.fadeIn],[b,-1,p.fadeOut]] as const){
       const handle=edge+direction*Math.min((b-a)/2,780*(fade??0)/dur);
@@ -1475,7 +1488,8 @@ function samplePeak(buffer:AudioBuffer){
   return peak;
 }
 $("#pitch-bank").insertAdjacentHTML("beforeend",`<label class="rotary">LEVEL<span class="knob"><i></i><input id="sample-gain" aria-label="Sample level" type="range" min="0" max="100" step=".1"></span><output id="sample-gain-value"></output></label>`);
-waveSlot.insertAdjacentHTML("beforeend",`<div class="norm-guide">NORM</div><div class="peak-line" title="Drag to set sample peak relative to Normalise"><span></span></div>`);
+waveSlot.insertAdjacentHTML("beforeend",`<div class="norm-guide">NORM</div><svg class="fade-envelope" aria-hidden="true" viewBox="0 0 780 66" preserveAspectRatio="none"><polyline fill="none" stroke="#fff0cb" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="peak-line" title="Drag to set sample peak relative to Normalise"><span></span></div>`);
+const envelope=waveSlot.querySelector("polyline")!;
 const levelKnob=$<HTMLInputElement>("#sample-gain"),peakLine=$(".peak-line");
 let pendingLevel:{buffer:AudioBuffer,percent:number}|undefined;
 function showLevel(){
@@ -1488,7 +1502,7 @@ function showLevel(){
   const label=percent.toFixed(1)+"%";
   $("#sample-gain-value").textContent=label;
   peakLine.style.display=peak?"block":"none";
-  peakLine.style.top=(50-Math.min(100,percent)*.45)+"%";
+  envelope.style.display=b?"":"none";
   peakLine.querySelector("span")!.textContent=label;
 }
 function previewLevel(percent:number){
@@ -1645,9 +1659,9 @@ editorStyle.textContent=`
   & small,& .screen>div:last-child{font-size:1.16cqw;flex-shrink:0}
   & .norm-guide,& .peak-line{position:absolute;left:4%;right:4%;font:bold 1cqw monospace;line-height:1.55cqw}
   & .norm-guide{top:5%;border-top:1px dashed #fff2c4aa;text-align:right;color:#fff2c4;pointer-events:none;text-shadow:0 1px 3px black}
-  & .peak-line{transform:translateY(-50%);height:2.5cqw;touch-action:none;cursor:ns-resize;color:#8effea}
-  & .peak-line:before{content:"";position:absolute;top:50%;width:100%;height:2px;box-shadow:0 1px 2px #000;background:currentColor}
-  & .peak-line span{position:absolute;left:0;top:50%;transform:translateY(-50%);padding:0 .45cqw;background:#103736;border:1px solid;border-radius:.25cqw}
+  & .fade-envelope{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #201403)}
+  & .peak-line{transform:translate(-50%,-50%);right:auto;min-width:4cqw;height:2.5cqw;touch-action:none;cursor:ns-resize;color:#ffdc89}
+  & .peak-line span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 .45cqw;background:#211b10;border:1px solid;border-radius:.25cqw}
   & #wave-slot{position:relative;height:100%;border-block:1px solid #967f48}
   & canvas{touch-action:none;cursor:ew-resize}
   & section{display:grid;position:static;gap:.55cqw;background:#191d20;border:1px solid #53575a;border-radius:.6cqw;padding:.55cqw;box-shadow:0 2px 5px #000}
