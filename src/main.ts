@@ -1174,19 +1174,31 @@ seqGrid.addEventListener("pointerdown",e=>{const b=(e.target as HTMLElement).clo
 seqGrid.addEventListener("pointermove",e=>{if(e.pointerId!==paintPointer)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLButtonElement>(".seq-step");if(b&&seqGrid.contains(b))paintStep(b,paintValue);});
 for(const event of ["pointerup","pointercancel","lostpointercapture"])seqGrid.addEventListener(event,()=>{paintPointer=null;});
 
-/* DM host adapter: direct calls, no postMessage or implicit BPM sync.
-   The host should call unlock from a user gesture and transport on edges.
-   Tape wrap, rewind, fast-forward and speed changes deliberately do not reset lanes. */
+/* Studio host adapter: direct transport calls. Retain the legacy "dm"
+   source key for compatibility; independent sample cycles are sample-timed. */
 export const gmcHost = {
  unlock:()=>ready(),
  transport:async(command:"play"|"pause"|"stop")=>{await engine.receiveHostTransport(command);render();},
- setClock:async(source:"internal"|"dm")=>{await engine.setClockSource(source);render();},
+ setClock:async(source:"internal"|"studio"|"dm")=>{await engine.setClockSource(source==="internal"?"internal":"dm");render();},
  stopAll:async()=>{await engine.stopAndDisarm();render();}
 };
-const clockButton=document.createElement("button");nav.append(clockButton);
-clockButton.onclick=()=>safely(async()=>{await gmcHost.setClock(engine.clockSource==="internal"?"dm":"internal");});
-const clockStatus=document.createElement("small");clockStatus.className="gmc-clock-status";nav.append(clockStatus);
-setInterval(()=>{clockButton.textContent=engine.clockSource==="internal"?"INTERNAL":"DM CLOCK";clockButton.classList.toggle("lit",engine.clockSource==="dm");clockStatus.textContent=engine.clockSource==="dm"?"DM · "+engine.hostTransport.toUpperCase():engine.status.toUpperCase();},100);
+const clockPanel=document.createElement("section");
+clockPanel.className="midi-clock-panel";
+clockPanel.setAttribute("aria-label","MIDI clock");
+clockPanel.innerHTML='<b>MIDI CLOCK</b><button type="button" aria-label="MIDI clock source">INTERNAL</button><small class="gmc-clock-status"></small>';
+machine.append(clockPanel);
+const clockButton=clockPanel.querySelector("button")!;
+const clockStatus=clockPanel.querySelector("small")!;
+function refreshClock(){
+ const external=engine.clockSource!=="internal";
+ clockButton.textContent=external?"SOUND FACTORY STUDIO":"INTERNAL";
+ clockButton.classList.toggle("lit",external);
+ clockButton.setAttribute("aria-pressed",String(external));
+ clockStatus.textContent=external?"STUDIO · "+engine.hostTransport.toUpperCase():engine.status.toUpperCase();
+}
+clockButton.onclick=()=>safely(async()=>{clockButton.disabled=true;try{await gmcHost.setClock(engine.clockSource==="internal"?"studio":"internal");}finally{refreshClock();clockButton.disabled=false;}});
+refreshClock();
+setInterval(refreshClock,100);
 
 /* Amber 31: per-pad character. Keep legacy controls mounted but hidden for compatibility. */
 const oldDegradation=$(".degradation");oldDegradation.style.display="none";
@@ -1201,3 +1213,37 @@ fidelityInput.oninput=()=>{pads[selected].fidelity=Number(fidelityInput.value);r
 fidelityInput.onchange=()=>engine.changed(selected);
 function refreshCharacter(){const p=pads[selected],medium=p.character??"DIGITAL",era=p.characterEra??"00s",f=p.fidelity??50;characterReadout.textContent="CHARACTER: "+medium+" • "+era+" • "+f+"%";characterPanel.querySelectorAll("button").forEach(b=>b.classList.toggle("lit",b.textContent===medium||b.textContent===era));if(document.activeElement!==fidelityInput)fidelityInput.value=String(f);characterPanel.querySelector("output")!.textContent=f+"%";}
 refreshCharacter();setInterval(refreshCharacter,100);
+
+
+/* Consistent dismiss controls on all built-in dialogs, including legacy editors.
+   Respect cancel handlers (e.g. active WAV export), and never treat a drag
+   from the dialog into the backdrop as a click-away. */
+function requestDialogClose(dialog:HTMLDialogElement){
+ if(!dialog.open)return;
+ if(dialog.dispatchEvent(new Event("cancel",{cancelable:true})))dialog.close();
+}
+document.querySelectorAll<HTMLDialogElement>("dialog").forEach(dialog=>{
+ const bar=document.createElement("div");
+ bar.className="popup-close-bar";
+ const button=document.createElement("button");
+ button.type="button";button.className="popup-close";button.textContent="×";
+ button.setAttribute("aria-label","Close window");button.title="Close";
+ button.onclick=()=>requestDialogClose(dialog);
+ bar.append(button);dialog.prepend(bar);
+ let backdropDown=false;
+ const outside=(e:MouseEvent)=>{const r=dialog.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+ dialog.addEventListener("pointerdown",e=>{backdropDown=e.target===dialog&&outside(e);});
+ dialog.addEventListener("click",e=>{if(backdropDown&&e.target===dialog&&outside(e))requestDialogClose(dialog);backdropDown=false;});
+ dialog.addEventListener("pointercancel",()=>{backdropDown=false;});
+ dialog.addEventListener("close",()=>{backdropDown=false;});
+});
+const closeSampleMenu=document.createElement("button");
+closeSampleMenu.type="button";closeSampleMenu.className="popup-close";
+closeSampleMenu.textContent="×";closeSampleMenu.title="Close sample menu";
+closeSampleMenu.setAttribute("aria-label","Close sample menu");
+closeSampleMenu.onclick=()=>{actionMenu.open=false;};
+const sampleMenuBar=document.createElement("div");
+sampleMenuBar.className="sample-menu-close-bar";sampleMenuBar.append(closeSampleMenu);
+actionGrid.prepend(sampleMenuBar);
+document.addEventListener("click",e=>{if(actionMenu.open&&!actionMenu.contains(e.target as Node))actionMenu.open=false;});
+editDialog.addEventListener("close",()=>{actionMenu.open=false;});
